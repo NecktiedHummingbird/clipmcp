@@ -1,12 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256">
   <!--
-    clipmcp icon: a clipboard with a sheet of paper and three lines.
-    The app draws it in code (src/ClipMcp/Tray/TrayIconArt.cs); this file shows the same shapes,
-    painted in this order. TrayIconArtTests checks that both stay in sync.
+    The clipmcp icon. This file is the source of truth: it is embedded into the binary and
+    rasterized for the tray at runtime (src/ClipMcp/Tray/IconSvg.cs).
+    Supported subset: <rect> with x, y, width, height, rx (optional) and fill (#rgb / #rrggbb),
+    painted in document order. Other drawing elements are rejected by the tests.
+    data-template="transparent": cut out of the black-only macOS menu bar variant
+    (all other shapes are black there).
   -->
   <title>clipmcp</title>
   <rect id="board" x="17" y="11" width="66" height="84" rx="11" fill="#2B6CB0"/>
-  <rect id="paper" x="27" y="24" width="46" height="61" rx="5" fill="#FFFFFF"/>
+  <rect id="paper" x="27" y="24" width="46" height="61" rx="5" fill="#FFFFFF" data-template="transparent"/>
   <rect id="line1" x="35" y="40" width="30" height="6" rx="2" fill="#2B6CB0"/>
   <rect id="line2" x="35" y="53" width="30" height="6" rx="2" fill="#2B6CB0"/>
   <rect id="line3" x="35" y="66" width="21" height="6" rx="2" fill="#2B6CB0"/>

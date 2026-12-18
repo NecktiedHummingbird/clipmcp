@@ -44,13 +44,14 @@ src/ClipMcp/
                                 HostClient/HostLauncher (used by satellites and CLI), HostLock, Autostart, SelfCommand
   Mcp/                          Satellite: McpServerCommand, ClipboardTools (proxy + start_host), SessionContext
   Ui/                           Web UI pieces (endpoints, loopback, request guard, SSE notifier, browser launcher)
-  Tray/                         ITrayIcon, TrayController (menu), TrayIconArt (icon drawn in code), TrayLabels
+  Tray/                         ITrayIcon, TrayController (menu), IconSvg (reads assets/icon.svg),
+                                TrayIconArt (rasterizes it, platform byte orders), TrayLabels
     Linux/                      StatusNotifierItem + com.canonical.dbusmenu over D-Bus (Tmds.DBus.Protocol)
     Windows/                    Shell_NotifyIcon, hidden window + message loop thread
     Mac/                        NSStatusItem via ObjC runtime, MacMainThread (main-thread loop)
   wwwroot/index.html            The whole UI: one file, vanilla HTML/CSS/JS, embedded resource
 tests/ClipMcp.Tests/            xUnit v3, mirrors the src folders
-assets/icon.svg                 The icon as vector graphic; must match TrayIconArt.Shapes (tested)
+assets/icon.svg                 The icon: source of truth, embedded and rasterized at runtime (IconSvg)
 ```
 
 ## Build, test, run
@@ -126,6 +127,11 @@ dotnet publish src/ClipMcp -c Release -r linux-x64 -o publish   # Native AOT
 - No data-control (GNOME): `LinuxClipboard` falls back to `wl-copy` if installed.
 
 ## Tray notes
+
+- The icon comes from `assets/icon.svg` only. `IconSvg` supports a deliberate subset: `<rect>` with
+  plain-number `x`, `y`, `width`, `height`, `rx` and `fill` (`#rgb`/`#rrggbb`), in document order;
+  `data-template="transparent"` cuts a shape out of the black macOS template image. Anything else
+  throws (and `IconSvgTests` fails). Extend the parser rather than adding an image library.
 
 - `TrayController` builds the menu (pure, tested) and rebuilds it on every history change
   (`ChangeNotifier`) and after toggling autostart. Actions run on the thread pool, never on the

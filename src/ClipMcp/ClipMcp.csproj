@@ -23,6 +23,8 @@
   <ItemGroup>
     <!-- The whole UI is one HTML file, served from memory. -->
     <EmbeddedResource Include="wwwroot/index.html" LogicalName="index.html" />
+    <!-- The icon's source of truth, rasterized at runtime for the tray. -->
+    <EmbeddedResource Include="../../assets/icon.svg" LogicalName="icon.svg" />
   </ItemGroup>
 
   <ItemGroup>

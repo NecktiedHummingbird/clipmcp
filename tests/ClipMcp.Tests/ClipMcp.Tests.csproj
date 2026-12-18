@@ -18,8 +18,4 @@
     <ProjectReference Include="..\..\src\ClipMcp\ClipMcp.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Include="../../assets/icon.svg" Link="icon.svg" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>
