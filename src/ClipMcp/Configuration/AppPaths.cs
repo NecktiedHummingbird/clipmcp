@@ -19,7 +19,24 @@ public static class AppPaths
 
     public static string ConfigPath => Path.Combine(DataDirectory, "config.json");
 
-    public static void EnsureDataDirectoryExists() => Directory.CreateDirectory(DataDirectory);
+    /// <summary>Unix domain socket on which the host accepts requests from MCP satellites.</summary>
+    public static string SocketPath => Path.Combine(DataDirectory, "host.sock");
+
+    /// <summary>Held exclusively by the running host (single instance).</summary>
+    public static string LockPath => Path.Combine(DataDirectory, "host.lock");
+
+    /// <summary>Output of a host started in the background.</summary>
+    public static string LogPath => Path.Combine(DataDirectory, "host.log");
+
+    /// <summary>Creates the data directory, readable for the current user only (it holds the IPC socket).</summary>
+    public static void EnsureDataDirectoryExists()
+    {
+        Directory.CreateDirectory(DataDirectory);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(DataDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
 
     private static string ResolveDataDirectory()
     {

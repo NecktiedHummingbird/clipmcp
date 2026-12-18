@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using ClipMcp.Clipboard;
-using ClipMcp.Configuration;
 using ClipMcp.Core;
 using ClipMcp.Model;
 using Microsoft.AspNetCore.Builder;
@@ -23,7 +22,7 @@ public static class UiEndpoints
 
         var api = app.MapGroup("/api");
 
-        api.MapGet("/info", () => new InfoResponse(AppInfo.Name, AppInfo.Version, AppPaths.DataDirectory));
+        api.MapGet("/info", (Service.HostOptions options) => Service.IpcEndpoints.CreateInfo(options));
 
         api.MapGet("/entries", (ClipService service, string? q, string? agent, string? session, string? kind,
             bool? pinned, DateTimeOffset? from, DateTimeOffset? to, long? before, int? limit) =>

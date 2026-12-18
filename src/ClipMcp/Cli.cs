@@ -1,5 +1,5 @@
 using ClipMcp.Mcp;
-using ClipMcp.Ui;
+using ClipMcp.Service;
 
 namespace ClipMcp;
 
@@ -10,10 +10,13 @@ public static class Cli
         clipmcp – clipboard for AI agents, with history
 
         Usage:
-          clipmcp serve              Run the MCP server on stdin/stdout (started by the agent).
-          clipmcp ui [options]       Start the history UI and open it in the browser.
-                --port <port>        Port on the loopback interface (default from config, 47821).
-                --no-browser         Do not open the browser.
+          clipmcp host [options]     Run the host: owns the clipboard, keeps the history, serves the UI.
+                --port <port>        UI port on the loopback interface (default from config, 47821).
+                --open               Open the history UI in the browser.
+          clipmcp ui                 Open the history UI (starts the host if it is not running).
+          clipmcp status             Show whether the host is running.
+          clipmcp stop               Stop the host.
+          clipmcp serve              MCP server on stdin/stdout, started by the agent. Needs the host.
           clipmcp --version          Print the version.
 
         Data directory: {0}
@@ -29,8 +32,17 @@ public static class Cli
             case "serve":
                 return await McpServerCommand.RunAsync(rest);
 
+            case "host":
+                return await HostCommand.RunAsync(rest);
+
             case "ui":
-                return await UiCommand.RunAsync(rest);
+                return await ControlCommands.OpenUiAsync();
+
+            case "status":
+                return await ControlCommands.StatusAsync();
+
+            case "stop":
+                return await ControlCommands.StopAsync();
 
             case "--version" or "-v" or "version":
                 Console.WriteLine(AppInfo.Version);

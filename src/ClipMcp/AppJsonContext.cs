@@ -21,6 +21,7 @@ namespace ClipMcp;
 [JsonSerializable(typeof(ClipEntry))]
 [JsonSerializable(typeof(ClipSummary))]
 [JsonSerializable(typeof(InfoResponse))]
+[JsonSerializable(typeof(ClipMcp.Core.CopyRequest))]
 [JsonSerializable(typeof(EntriesResponse))]
 [JsonSerializable(typeof(FacetsResponse))]
 [JsonSerializable(typeof(PinRequest))]
