@@ -17,7 +17,7 @@ public static class ClipboardFactory
 
         if (OperatingSystem.IsLinux())
         {
-            return new WaylandClipboard();
+            return new LinuxClipboard();
         }
 
         throw new PlatformNotSupportedException($"Clipboard access is not supported on {System.Runtime.InteropServices.RuntimeInformation.OSDescription}.");

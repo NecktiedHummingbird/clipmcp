@@ -25,6 +25,9 @@ internal sealed class WaylandConnection : IDisposable
 
     private static readonly TimeSpan RoundtripTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>Set CLIPMCP_WAYLAND_DEBUG=1 to trace every message on stderr.</summary>
+    private static readonly bool Trace = Environment.GetEnvironmentVariable("CLIPMCP_WAYLAND_DEBUG") == "1";
+
     private readonly Socket _socket;
     private readonly Lock _sendLock = new();
     private readonly Lock _stateLock = new();
@@ -70,6 +73,18 @@ internal sealed class WaylandConnection : IDisposable
         }
     }
 
+    /// <summary>Why the connection stopped working, or null while it is alive.</summary>
+    public Exception? Fault
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _fault;
+            }
+        }
+    }
+
     public uint NewId()
     {
         lock (_stateLock)
@@ -90,6 +105,11 @@ internal sealed class WaylandConnection : IDisposable
     public void Send(byte[] message)
     {
         ThrowIfFaulted();
+        if (Trace)
+        {
+            Console.Error.WriteLine($"wayland -> {BitConverter.ToUInt32(message, 0)}.{BitConverter.ToUInt16(message, 4)} ({message.Length} bytes)");
+        }
+
         lock (_sendLock)
         {
             _socket.Send(message);
@@ -224,6 +244,11 @@ internal sealed class WaylandConnection : IDisposable
 
     private void Dispatch(WaylandEvent message)
     {
+        if (Trace)
+        {
+            Console.Error.WriteLine($"wayland <- {message.ObjectId}.{message.Opcode} ({message.Body.Length} bytes)");
+        }
+
         if (message.ObjectId == DisplayId)
         {
             HandleDisplayEvent(message);

@@ -5,7 +5,8 @@ using System.Text;
 namespace ClipMcp.Clipboard;
 
 /// <summary>
-/// Linux (Wayland) clipboard via <c>wl-copy</c> from the wl-clipboard package.
+/// Fallback for Wayland compositors without the data-control protocol (e.g. GNOME):
+/// uses <c>wl-copy</c> from the wl-clipboard package, if installed.
 /// </summary>
 /// <remarks>
 /// wl-copy forks a background process that keeps serving the content after we exit.
@@ -15,21 +16,20 @@ namespace ClipMcp.Clipboard;
 /// Wayland offers one MIME type per wl-copy call, so HTML is set as text/html only.
 /// </remarks>
 [SupportedOSPlatform("linux")]
-public sealed class WaylandClipboard : IClipboard
+public sealed class WlCopyClipboard : IClipboard
 {
     private const string WlCopy = "wl-copy";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
+    public static bool IsAvailable => FindOnPath(WlCopy) is not null;
+
     public async Task SetAsync(ClipboardPayload payload, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
+        if (!IsAvailable)
         {
-            throw new ClipboardException("No Wayland session found (WAYLAND_DISPLAY is not set). Only Wayland is supported on Linux.");
-        }
-
-        if (FindOnPath(WlCopy) is null)
-        {
-            throw new ClipboardException("'wl-copy' was not found. Please install the wl-clipboard package.");
+            throw new ClipboardException(
+                "This Wayland compositor does not support the data-control protocol, and 'wl-copy' was not found. " +
+                "Please install the wl-clipboard package.");
         }
 
         var (mimeType, data) = payload switch
