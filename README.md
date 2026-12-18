@@ -21,7 +21,7 @@ plus a lightweight browser UI to search the history and copy any entry again.
 ```
 
 - **`clipmcp host`** runs in the background (start it once, or at login). It owns the clipboard,
-  keeps the history and serves the UI. On Wayland the content only stays pasteable while the
+  keeps the history, serves the UI and shows the tray icon. On Wayland the content only stays pasteable while the
   host runs, because Wayland has no clipboard storage of its own.
 - **`clipmcp serve`** is what you register in your agent. One small process per agent session
   that forwards everything to the host. If the host is not running, the agent is told to ask
@@ -91,6 +91,16 @@ one id per server process) and can be overridden per call.
 | `clipmcp autostart on\|off\|status` | Start the host at login (XDG autostart, Windows Run key, macOS LaunchAgent). |
 | `clipmcp serve` | The MCP server for agents (stdio). |
 
+## Tray icon
+
+While the host runs, an icon in the system tray (menu bar on macOS) gives quick access:
+**Open history in browser** (also a left click on Linux and Windows), the most recent entries
+(click to copy one again), **Start at login** and **Quit** (stops the host, and with it the
+clipboard function).
+
+On GNOME the tray needs the *AppIndicator and KStatusNotifierItem Support* extension; without
+a tray the host simply runs without icon. `CLIPMCP_NO_TRAY=1` turns the icon off.
+
 ## History UI
 
 Search, filter by agent, session, kind or pinned state, look at text, rendered HTML and images,
@@ -152,7 +162,6 @@ Native AOT has to be built on the target operating system.
 
 ## Roadmap
 
-- Tray / menu bar icon (open history, recent entries, autostart, quit)
 - GNOME without wl-copy
 - Signed and notarized macOS binaries
 

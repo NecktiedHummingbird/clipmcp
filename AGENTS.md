@@ -9,14 +9,14 @@ searchable **history** that a small browser UI shows. One binary, several roles:
 
 | Command | Role |
 |---|---|
-| `clipmcp host [--port N] [--open]` | **Host**: long-running. Owns the clipboard (on every OS), is the only writer of the history DB, serves the web UI (loopback TCP) and the IPC API (Unix socket). Later also the tray icon. |
+| `clipmcp host [--port N] [--open]` | **Host**: long-running. Owns the clipboard (on every OS), is the only writer of the history DB, serves the web UI (loopback TCP) and the IPC API (Unix socket), shows the tray icon. |
 | `clipmcp serve` | **Satellite**: MCP server on stdin/stdout, started by the agent, one process per agent session. A thin proxy: forwards every tool call to the host over the socket. No clipboard code, no DB access. |
 | `clipmcp ui` | Opens the history in the browser; starts the host in the background if it is not running. |
 | `clipmcp status` / `stop` | Ask / stop the host via IPC. |
 | `clipmcp autostart on\|off\|status` | Login autostart of the host (XDG autostart, HKCU Run, LaunchAgent). |
 
 Why a host: Wayland has no clipboard storage — the owner must stay alive and serve the data on
-every paste. Closing the host (Ctrl+C, `clipmcp stop`, later tray "Quit") deliberately disables
+every paste. Closing the host (Ctrl+C, `clipmcp stop`, tray "Quit") deliberately disables
 the clipboard function. If the host is missing, satellites return a tool error telling the agent to
 ask the user; the `start_host` tool may only be called with the user's consent.
 
@@ -31,7 +31,7 @@ global.json                     SDK pin + Microsoft.Testing.Platform test runner
 Directory.Build.props           Shared properties, default Version 0.0.0-dev
 Directory.Packages.props        Central package versions (no versions in .csproj)
 src/ClipMcp/
-  Program.cs, Cli.cs            Entry point, subcommand dispatch
+  Program.cs, Cli.cs            Entry point (on macOS: keeps the main thread for AppKit), subcommand dispatch
   AppInfo.cs, AppJsonContext.cs Version; source-generated JSON (AOT)
   Configuration/                AppPaths (data dir, socket, lock, log), AppConfig (config.json + CLIPMCP_* env)
   Model/                        ClipEntry, NewClip, ClipSummary, HistoryQuery, ClipKind
@@ -39,12 +39,15 @@ src/ClipMcp/
   Core/                         ClipService (copy/restore use cases, runs in the host), TitleGenerator, CopyRequest
   Clipboard/                    IClipboard; Windows/macOS backends; LinuxClipboard (data-control → wl-copy fallback);
     Wayland/                    Pure C# Wayland client: wire format, connection, DataControlClipboard
-  Imaging/                      PngImage (IHDR), PngDecoder (-> BGRA), Dib (CF_DIB)
+  Imaging/                      PngImage (IHDR), PngDecoder (-> BGRA), PngEncoder (tray icon on macOS), Dib (CF_DIB)
   Service/                      Host: HostApp (Kestrel, listeners, guard), HostCommand, IpcEndpoints,
                                 HostClient/HostLauncher (used by satellites and CLI), HostLock, Autostart, SelfCommand
   Mcp/                          Satellite: McpServerCommand, ClipboardTools (proxy + start_host), SessionContext
   Ui/                           Web UI pieces (endpoints, loopback, request guard, SSE notifier, browser launcher)
-  Tray/                         Tray icon abstraction + TrayController (platform implementations: phase 2)
+  Tray/                         ITrayIcon, TrayController (menu), TrayIconArt (icon drawn in code), TrayLabels
+    Linux/                      StatusNotifierItem + com.canonical.dbusmenu over D-Bus (Tmds.DBus.Protocol)
+    Windows/                    Shell_NotifyIcon, hidden window + message loop thread
+    Mac/                        NSStatusItem via ObjC runtime, MacMainThread (main-thread loop)
   wwwroot/index.html            The whole UI: one file, vanilla HTML/CSS/JS, embedded resource
 tests/ClipMcp.Tests/            xUnit v3, mirrors the src folders
 ```
@@ -73,6 +76,10 @@ dotnet publish src/ClipMcp -c Release -r linux-x64 -o publish   # Native AOT
   (`initialize` → `notifications/initialized` → `tools/list` / `tools/call`), or with
   `npx @modelcontextprotocol/inspector`. A satellite needs a running host.
 - `CLIPMCP_WAYLAND_DEBUG=1` traces every Wayland message (`-> id.opcode`, `<- id.opcode`) on stderr.
+- `CLIPMCP_NO_TRAY=1` starts the host without tray icon.
+- The Linux tray can be inspected and clicked with `busctl --user` on `org.kde.StatusNotifierItem-<pid>-1`
+  (`get-property ... /StatusNotifierItem org.kde.StatusNotifierItem IconPixmap`,
+  `call ... /MenuBar com.canonical.dbusmenu GetLayout iias 0 -- -1 0`, `... Event isvu <id> clicked s "" 0`).
 - Note: tests against the real Wayland clipboard overwrite the user's clipboard.
 
 ## Hard rules (things that break easily)
@@ -116,6 +123,21 @@ dotnet publish src/ClipMcp -c Release -r linux-x64 -o publish   # Native AOT
 - **KWin sends `cancelled` twice** for a replaced source; destroy it only once.
 - Klipper fetches the content right after every copy (several `send` events) — expected.
 - No data-control (GNOME): `LinuxClipboard` falls back to `wl-copy` if installed.
+
+## Tray notes
+
+- `TrayController` builds the menu (pure, tested) and rebuilds it on every history change
+  (`ChangeNotifier`) and after toggling autostart. Actions run on the thread pool, never on the
+  tray's UI thread; failures are logged, not thrown.
+- Linux: every menu version gets fresh dbusmenu item ids, so a click on a stale menu cannot hit
+  another entry. Labels are escaped (`_` → `__`); on Windows `&` → `&&` (`TrayLabels`).
+  No StatusNotifierWatcher (GNOME without extension) → `ShowAsync` returns false, host runs without tray.
+- macOS: AppKit must run on the main thread. `Program` runs the command via `MacMainThread.Run`,
+  which serves posted work and, once the status item exists, pumps NSApplication events.
+  Never block the main thread on work that itself needs the main thread.
+- Windows: the window procedure is a static `[UnmanagedCallersOnly]` method; exceptions must
+  not escape into Win32 (same for the macOS action method).
+- Windows and macOS trays are compile-tested on Linux only; verify on the real OS when changing them.
 
 ## Platform notes
 
@@ -183,10 +205,8 @@ License: MIT (`LICENSE`); it is shipped inside every release archive.
 
 ## Roadmap / not done yet
 
-- Tray icon (phase 2): `Tray/ITrayIcon` + `TrayController` exist with a null implementation.
-  Planned: Linux StatusNotifierItem over D-Bus (`Tmds.DBus.Protocol`), Windows `Shell_NotifyIcon`,
-  macOS `NSStatusBar`. Menu: "Open history in browser" (also left click), recent entries, autostart toggle, quit (= stop the host). The UI URL comes from the host options (the port may be dynamic).
 - Windows: the host is a console app; a detached/autostarted host calls `FreeConsole()` (brief
-  window flash). With the tray it should become a proper GUI-subsystem process.
+  window flash). It should become a proper GUI-subsystem process while keeping CLI output.
+- macOS: a left click opens the menu (no separate "activate" action).
 - GNOME without `wl-copy` (would need the focus-surface trick).
 - X11 is not supported. macOS signing/notarization of release binaries.
