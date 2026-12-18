@@ -64,7 +64,7 @@ dotnet run --project src/ClipMcp -- serve
 dotnet publish src/ClipMcp -c Release -r linux-x64 -o publish   # Native AOT
 ```
 
-- .NET 10 SDK. Native AOT needs clang on Linux and must be built **on the target OS**.
+- .NET 11 SDK. Native AOT needs clang on Linux and must be built **on the target OS**.
 - AOT output: `clipmcp` + `libe_sqlite3.{so,dylib}`/`e_sqlite3.dll` (separate native library) +
   symbols (`.dbg`/`.pdb`/`.dSYM`, not shipped).
 - **A publish must produce zero trim/AOT warnings.** CI builds with `-warnaserror`.

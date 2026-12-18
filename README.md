@@ -173,7 +173,7 @@ Images must be PNG.
 
 ## Build from source
 
-Requires the .NET 10 SDK (and clang for Native AOT on Linux).
+Requires the .NET 11 SDK (and clang for Native AOT on Linux).
 
 ```sh
 dotnet build clipmcp.slnx
