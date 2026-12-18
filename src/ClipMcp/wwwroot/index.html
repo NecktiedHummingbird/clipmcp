@@ -89,62 +89,62 @@
 </head>
 <body>
 <header>
-  <h1><span class="live" id="live" title="Live updates"></span>clipmcp</h1>
-  <input id="search" type="search" placeholder="Search…  ( / )" autocomplete="off">
-  <select id="agent"><option value="">All agents</option></select>
-  <select id="session"><option value="">All sessions</option></select>
+  <h1><span class="live" id="live" data-i18n-title="liveUpdates"></span>clipmcp</h1>
+  <input id="search" type="search" data-i18n-placeholder="search" autocomplete="off">
+  <select id="agent"><option value="" data-i18n="allAgents"></option></select>
+  <select id="session"><option value="" data-i18n="allSessions"></option></select>
   <select id="kind">
-    <option value="">All kinds</option>
-    <option value="Text">Text</option>
-    <option value="Html">HTML</option>
-    <option value="Image">Image</option>
+    <option value="" data-i18n="allKinds"></option>
+    <option value="Text" data-i18n="kindText"></option>
+    <option value="Html" data-i18n="kindHtml"></option>
+    <option value="Image" data-i18n="kindImage"></option>
   </select>
-  <label class="toggle"><input type="checkbox" id="pinned"> Pinned</label>
+  <label class="toggle"><input type="checkbox" id="pinned"> <span data-i18n="pinnedOnly"></span></label>
   <div class="bulk">
-    <button class="btn danger" id="delete-unpinned" title="Delete every entry that is not pinned">Delete unpinned</button>
-    <button class="btn danger" id="delete-all" title="Delete every entry, including pinned ones">Delete all</button>
-    <button class="btn" id="open-settings" title="Settings">⚙ Settings</button>
+    <button class="btn danger" id="delete-unpinned" data-i18n="deleteUnpinned" data-i18n-title="deleteUnpinnedTitle"></button>
+    <button class="btn danger" id="delete-all" data-i18n="deleteAll" data-i18n-title="deleteAllTitle"></button>
+    <button class="btn" id="open-settings">⚙ <span data-i18n="settings"></span></button>
   </div>
 </header>
 <main id="main">
-  <section id="list" aria-label="History"></section>
-  <section id="detail" aria-live="polite"><div class="empty">Select an entry.</div></section>
+  <section id="list" data-i18n-aria-label="history"></section>
+  <section id="detail" aria-live="polite"><div class="empty" data-i18n="selectEntry"></div></section>
 </main>
 <div id="toast" role="status"></div>
 
 <dialog id="settings">
   <form id="settings-form" method="dialog" novalidate>
-    <h2>Settings</h2>
+    <h2 data-i18n="settings"></h2>
     <label class="field" data-setting="maxEntries">
-      <span>History size</span>
+      <span data-i18n="historySize"></span>
       <input type="number" id="set-max-entries" min="1" max="100000" step="1" required>
-      <small>Unpinned entries kept; older ones are removed. Pinned entries are always kept.</small>
+      <small data-i18n="historySizeHint"></small>
     </label>
     <label class="field" data-setting="maxEntryBytes">
-      <span>Size limit per entry (MB)</span>
+      <span data-i18n="sizeLimit"></span>
       <input type="number" id="set-max-size" min="0.0625" max="1024" step="any" required>
-      <small>Larger texts and images are rejected.</small>
+      <small data-i18n="sizeLimitHint"></small>
     </label>
     <label class="field" data-setting="uiPort">
-      <span>Port of this page</span>
-      <input type="number" id="set-port" min="1024" max="65535" step="1" placeholder="automatic">
+      <span data-i18n="port"></span>
+      <input type="number" id="set-port" min="1024" max="65535" step="1" data-i18n-placeholder="automaticLower">
       <small id="port-hint"></small>
     </label>
     <label class="field" data-setting="language">
-      <span>Language</span>
+      <span data-i18n="language"></span>
       <select id="set-language">
-        <option value="">Automatic</option>
+        <option value="" data-i18n="automatic"></option>
         <option value="en">English</option>
         <option value="de">Deutsch</option>
       </select>
-      <small>For this page and the tray menu.</small>
+      <small data-i18n="languageHint"></small>
     </label>
-    <label class="check"><input type="checkbox" id="set-autostart"> Start at login</label>
-    <div class="notice" id="restart-notice" hidden>Restart clipmcp to use the new port.</div>
+    <label class="check"><input type="checkbox" id="set-autostart"> <span data-i18n="startAtLogin"></span></label>
+    <div class="notice" id="restart-notice" data-i18n="restartNotice" hidden></div>
     <div class="config-path" id="config-path"></div>
     <div class="dialog-actions">
-      <button type="button" class="btn" id="settings-cancel">Cancel</button>
-      <button type="submit" class="btn primary">Save</button>
+      <button type="button" class="btn" id="settings-cancel" data-i18n="cancel"></button>
+      <button type="submit" class="btn primary" data-i18n="save"></button>
     </div>
   </form>
 </dialog>
@@ -155,6 +155,112 @@
 const $ = (id) => document.getElementById(id);
 const state = { entries: [], nextCursor: null, selectedId: null, selected: null, htmlTab: "rendered" };
 const KIND_LABEL = { Text: "Txt", Html: "</>", Image: "Img" };
+
+// ---------- languages ----------
+// English is the fallback for anything missing in another language.
+
+const TEXTS = {
+  en: {
+    pageTitle: "clipmcp – clipboard history",
+    liveUpdates: "Live updates", search: "Search…  ( / )", history: "History",
+    allAgents: "All agents", allSessions: "All sessions", allKinds: "All kinds",
+    kindText: "Text", kindHtml: "HTML", kindImage: "Image", pinnedOnly: "Pinned",
+    deleteUnpinned: "Delete unpinned", deleteUnpinnedTitle: "Delete every entry that is not pinned",
+    deleteAll: "Delete all", deleteAllTitle: "Delete every entry, including pinned ones",
+    settings: "Settings", selectEntry: "Select an entry.",
+    noMatches: "No matching entries.", emptyHistory: "The history is empty. Ask an agent to copy something!",
+    loadMore: "Load more", loadFailed: "Could not load the history: {error}",
+    requestFailed: "Request failed ({status})",
+    created: "Created", lastCopied: "Last copied", agent: "Agent", session: "Session",
+    directory: "Directory", kind: "Kind", size: "Size",
+    copyToClipboard: "Copy to clipboard", pin: "Pin", unpin: "Unpin", delete: "Delete", back: "Back",
+    htmlPreview: "HTML preview", rendered: "Rendered", source: "Source", plainTextFallback: "Plain-text fallback",
+    copied: "Copied to clipboard", copyFailed: "Copy failed: {error}",
+    pinFailed: "Could not change the pin: {error}",
+    confirmDelete: "Delete “{title}”?", deleted: "Deleted", deleteFailed: "Could not delete: {error}",
+    confirmDeleteUnpinned: "Delete all unpinned entries? Pinned entries are kept. Filters are ignored.",
+    confirmDeleteAll: "Delete ALL entries, including pinned ones? Filters are ignored. This cannot be undone.",
+    deletedOne: "Deleted 1 entry", deletedMany: "Deleted {count} entries",
+    historySize: "History size",
+    historySizeHint: "Unpinned entries kept; older ones are removed. Pinned entries are always kept.",
+    sizeLimit: "Size limit per entry (MB)", sizeLimitHint: "Larger texts and images are rejected.",
+    port: "Port of this page", automaticLower: "automatic",
+    portHint: "Empty: automatic. Currently running on port {port}.",
+    language: "Language", automatic: "Automatic", languageHint: "For this page and the tray menu.",
+    startAtLogin: "Start at login", restartNotice: "Restart clipmcp to use the new port.",
+    savedIn: "Saved in {path}", setByEnvironment: "Set by the environment variable {variable}.",
+    cancel: "Cancel", save: "Save",
+    settingsLoadFailed: "Could not load the settings: {error}",
+    savedRestart: "Saved. Restart clipmcp to use the new port.", settingsSaved: "Settings saved",
+    saveFailed: "Could not save: {error}",
+  },
+  de: {
+    pageTitle: "clipmcp – Zwischenablage-Verlauf",
+    liveUpdates: "Live-Aktualisierung", search: "Suchen…  ( / )", history: "Verlauf",
+    allAgents: "Alle Agents", allSessions: "Alle Sessions", allKinds: "Alle Arten",
+    kindText: "Text", kindHtml: "HTML", kindImage: "Bild", pinnedOnly: "Angepinnt",
+    deleteUnpinned: "Ungepinnte löschen", deleteUnpinnedTitle: "Alle Einträge löschen, die nicht angepinnt sind",
+    deleteAll: "Alle löschen", deleteAllTitle: "Alle Einträge löschen, auch angepinnte",
+    settings: "Einstellungen", selectEntry: "Wähle einen Eintrag aus.",
+    noMatches: "Keine passenden Einträge.", emptyHistory: "Der Verlauf ist leer. Bitte einen Agent, etwas zu kopieren!",
+    loadMore: "Mehr laden", loadFailed: "Verlauf konnte nicht geladen werden: {error}",
+    requestFailed: "Anfrage fehlgeschlagen ({status})",
+    created: "Erstellt", lastCopied: "Zuletzt kopiert", agent: "Agent", session: "Session",
+    directory: "Verzeichnis", kind: "Art", size: "Größe",
+    copyToClipboard: "In die Zwischenablage", pin: "Anpinnen", unpin: "Lösen", delete: "Löschen", back: "Zurück",
+    htmlPreview: "HTML-Vorschau", rendered: "Gerendert", source: "Quelltext", plainTextFallback: "Text-Fallback",
+    copied: "In die Zwischenablage kopiert", copyFailed: "Kopieren fehlgeschlagen: {error}",
+    pinFailed: "Anpinnen konnte nicht geändert werden: {error}",
+    confirmDelete: "„{title}“ löschen?", deleted: "Gelöscht", deleteFailed: "Löschen fehlgeschlagen: {error}",
+    confirmDeleteUnpinned: "Alle ungepinnten Einträge löschen? Angepinnte bleiben erhalten. Filter werden ignoriert.",
+    confirmDeleteAll: "ALLE Einträge löschen, auch angepinnte? Filter werden ignoriert. Das lässt sich nicht rückgängig machen.",
+    deletedOne: "1 Eintrag gelöscht", deletedMany: "{count} Einträge gelöscht",
+    historySize: "Größe des Verlaufs",
+    historySizeHint: "So viele ungepinnte Einträge werden behalten, ältere entfernt. Angepinnte bleiben immer.",
+    sizeLimit: "Maximale Größe pro Eintrag (MB)", sizeLimitHint: "Größere Texte und Bilder werden abgelehnt.",
+    port: "Port dieser Seite", automaticLower: "automatisch",
+    portHint: "Leer: automatisch. Läuft gerade auf Port {port}.",
+    language: "Sprache", automatic: "Automatisch", languageHint: "Für diese Seite und das Tray-Menü.",
+    startAtLogin: "Beim Anmelden starten", restartNotice: "Starte clipmcp neu, um den neuen Port zu verwenden.",
+    savedIn: "Gespeichert in {path}", setByEnvironment: "Festgelegt durch die Umgebungsvariable {variable}.",
+    cancel: "Abbrechen", save: "Speichern",
+    settingsLoadFailed: "Einstellungen konnten nicht geladen werden: {error}",
+    savedRestart: "Gespeichert. Starte clipmcp neu, um den neuen Port zu verwenden.", settingsSaved: "Einstellungen gespeichert",
+    saveFailed: "Speichern fehlgeschlagen: {error}",
+  },
+};
+
+let language = "en";
+
+/** Text in the current language, falling back to English; {name} placeholders are filled from vars. */
+function t(key, vars = {}) {
+  const text = TEXTS[language]?.[key] ?? TEXTS.en[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
+}
+
+/** The configured language, else the first supported browser language, else English. */
+function pickLanguage(configured) {
+  for (const candidate of [configured, ...(navigator.languages ?? [navigator.language])]) {
+    const code = (candidate ?? "").toLowerCase().split(/[-_]/)[0];
+    if (code in TEXTS) return code;
+  }
+  return "en";
+}
+
+/** Switches the language and updates all static texts (data-i18n attributes) and rendered parts. */
+function applyLanguage(configured) {
+  language = pickLanguage(configured);
+  document.documentElement.lang = language;
+  document.title = t("pageTitle");
+  for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+  for (const [attribute, dataKey] of [["title", "i18nTitle"], ["placeholder", "i18nPlaceholder"], ["aria-label", "i18nAriaLabel"]]) {
+    for (const node of document.querySelectorAll(`[data-${dataKey.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}]`)) {
+      node.setAttribute(attribute, t(node.dataset[dataKey]));
+    }
+  }
+  if (state.entries.length) renderList();
+  if (state.selected) renderDetail();
+}
 
 // ---------- helpers ----------
 
@@ -181,7 +287,7 @@ async function api(method, path, body) {
   if (!response.ok) {
     let message = response.statusText;
     try { message = (await response.json()).error ?? message; } catch { /* no JSON body */ }
-    throw new Error(message || "Request failed (" + response.status + ")");
+    throw new Error(message || t("requestFailed", { status: response.status }));
   }
   return response.status === 204 ? null : response.json();
 }
@@ -195,17 +301,17 @@ function toast(message, isError = false) {
   toastTimer = setTimeout(() => (node.className = ""), 2200);
 }
 
-const relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 function relativeTime(iso) {
+  const relativeFormat = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
   const seconds = (new Date(iso) - Date.now()) / 1000;
   const units = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60]];
   for (const [unit, size] of units) {
     if (Math.abs(seconds) >= size) return relativeFormat.format(Math.round(seconds / size), unit);
   }
-  return relativeFormat.format(0, "second"); // "now" in the browser language
+  return relativeFormat.format(0, "second"); // "now" in the UI language
 }
 
-const formatDate = (iso) => new Date(iso).toLocaleString();
+const formatDate = (iso) => new Date(iso).toLocaleString(language);
 const shortSession = (session) => (session && session.length > 12 ? session.slice(0, 8) + "…" : session);
 function formatSize(bytes) {
   if (bytes < 1024) return bytes + " B";
@@ -235,7 +341,7 @@ async function loadEntries({ append = false } = {}) {
     state.nextCursor = page.nextCursor;
     renderList();
   } catch (error) {
-    toast("Could not load the history: " + error.message, true);
+    toast(t("loadFailed", { error: error.message }), true);
   }
 }
 
@@ -244,7 +350,7 @@ function renderList() {
   list.replaceChildren();
 
   if (state.entries.length === 0) {
-    list.append(el("div", { class: "empty" }, currentFilter().toString() ? "No matching entries." : "The history is empty. Ask an agent to copy something!"));
+    list.append(el("div", { class: "empty" }, currentFilter().toString() ? t("noMatches") : t("emptyHistory")));
     return;
   }
 
@@ -265,15 +371,15 @@ function renderList() {
   }
 
   if (state.nextCursor) {
-    list.append(el("button", { id: "more", class: "btn", onclick: () => loadEntries({ append: true }) }, "Load more"));
+    list.append(el("button", { id: "more", class: "btn", onclick: () => loadEntries({ append: true }) }, t("loadMore")));
   }
 }
 
 async function loadFacets() {
   try {
     const facets = await api("GET", "/facets");
-    fillSelect($("agent"), facets.agents, "All agents", (value) => value);
-    fillSelect($("session"), facets.sessions, "All sessions", shortSession);
+    fillSelect($("agent"), facets.agents, t("allAgents"), (value) => value);
+    fillSelect($("session"), facets.sessions, t("allSessions"), shortSession);
   } catch { /* filters are optional */ }
 }
 
@@ -303,28 +409,28 @@ function renderDetail() {
   const detail = $("detail");
   const entry = state.selected;
   if (!entry) {
-    detail.replaceChildren(el("div", { class: "empty" }, "Select an entry."));
+    detail.replaceChildren(el("div", { class: "empty" }, t("selectEntry")));
     return;
   }
 
   const meta = [
-    ["Created", formatDate(entry.createdAt)],
-    ["Last copied", entry.lastUsedAt ? formatDate(entry.lastUsedAt) : null],
-    ["Agent", entry.agent],
-    ["Session", entry.session],
-    ["Directory", entry.workingDirectory],
-    ["Kind", entry.kind + (entry.imageWidth ? ` · ${entry.imageWidth}×${entry.imageHeight}` : "")],
-    ["Size", formatSize(entry.sizeBytes)],
+    [t("created"), formatDate(entry.createdAt)],
+    [t("lastCopied"), entry.lastUsedAt ? formatDate(entry.lastUsedAt) : null],
+    [t("agent"), entry.agent],
+    [t("session"), entry.session],
+    [t("directory"), entry.workingDirectory],
+    [t("kind"), t("kind" + entry.kind) + (entry.imageWidth ? ` · ${entry.imageWidth}×${entry.imageHeight}` : "")],
+    [t("size"), formatSize(entry.sizeBytes)],
   ].filter(([, value]) => value);
 
   detail.replaceChildren(
     el("h2", {}, entry.title),
     el("div", { class: "meta" }, meta.flatMap(([key, value]) => [el("span", {}, key), el("span", {}, value)])),
     el("div", { class: "actions" },
-      el("button", { class: "btn primary", onclick: () => copyEntry(entry.id) }, "Copy to clipboard", el("kbd", {}, "↵")),
-      el("button", { class: "btn", onclick: () => togglePin(entry) }, entry.pinned ? "Unpin" : "Pin", el("kbd", {}, "P")),
-      el("button", { class: "btn danger", onclick: () => deleteEntry(entry) }, "Delete", el("kbd", {}, "Del")),
-      el("button", { class: "btn back", onclick: () => $("main").classList.remove("show-detail") }, "Back"),
+      el("button", { class: "btn primary", onclick: () => copyEntry(entry.id) }, t("copyToClipboard"), el("kbd", {}, "↵")),
+      el("button", { class: "btn", onclick: () => togglePin(entry) }, entry.pinned ? t("unpin") : t("pin"), el("kbd", {}, "P")),
+      el("button", { class: "btn danger", onclick: () => deleteEntry(entry) }, t("delete"), el("kbd", {}, "Del")),
+      el("button", { class: "btn back", onclick: () => $("main").classList.remove("show-detail") }, t("back")),
     ),
     ...renderContent(entry),
   );
@@ -339,12 +445,12 @@ function renderContent(entry) {
     const tab = (name, label) => el("button", { class: state.htmlTab === name ? "active" : "", onclick: () => { state.htmlTab = name; renderDetail(); } }, label);
     // sandbox without flags: no scripts, no forms, no navigation. The page CSP also blocks remote images.
     const body = state.htmlTab === "rendered"
-      ? el("iframe", { sandbox: "", srcdoc: entry.html, title: "HTML preview" })
+      ? el("iframe", { sandbox: "", srcdoc: entry.html, title: t("htmlPreview") })
       : el("pre", {}, entry.html);
     return [
-      el("div", { class: "tabs" }, tab("rendered", "Rendered"), tab("source", "Source")),
+      el("div", { class: "tabs" }, tab("rendered", t("rendered")), tab("source", t("source"))),
       body,
-      entry.text ? el("div", { class: "label" }, "Plain-text fallback") : null,
+      entry.text ? el("div", { class: "label" }, t("plainTextFallback")) : null,
       entry.text ? el("pre", {}, entry.text) : null,
     ];
   }
@@ -357,9 +463,9 @@ function renderContent(entry) {
 async function copyEntry(id) {
   try {
     await api("POST", `/entries/${id}/copy`);
-    toast("Copied to clipboard");
+    toast(t("copied"));
   } catch (error) {
-    toast("Copy failed: " + error.message, true);
+    toast(t("copyFailed", { error: error.message }), true);
   }
 }
 
@@ -368,12 +474,12 @@ async function togglePin(entry) {
     await api("POST", `/entries/${entry.id}/pin`, { pinned: !entry.pinned });
     await refresh();
   } catch (error) {
-    toast("Could not change the pin: " + error.message, true);
+    toast(t("pinFailed", { error: error.message }), true);
   }
 }
 
 async function deleteEntry(entry) {
-  if (!confirm(`Delete “${entry.title}”?`)) return;
+  if (!confirm(t("confirmDelete", { title: entry.title }))) return;
   try {
     const index = state.entries.findIndex((e) => e.id === entry.id);
     await api("DELETE", `/entries/${entry.id}`);
@@ -381,26 +487,26 @@ async function deleteEntry(entry) {
     state.selectedId = next?.id ?? null;
     state.selected = null;
     await refresh();
-    toast("Deleted");
+    toast(t("deleted"));
   } catch (error) {
-    toast("Could not delete: " + error.message, true);
+    toast(t("deleteFailed", { error: error.message }), true);
   }
 }
 
 /** Deletes the whole history (ignoring the filters), or everything except pinned entries. */
 async function deleteAll(unpinnedOnly) {
   const question = unpinnedOnly
-    ? "Delete all unpinned entries? Pinned entries are kept. Filters are ignored."
-    : "Delete ALL entries, including pinned ones? Filters are ignored. This cannot be undone.";
+    ? t("confirmDeleteUnpinned")
+    : t("confirmDeleteAll");
   if (!confirm(question)) return;
   try {
     const result = await api("DELETE", "/entries" + (unpinnedOnly ? "?unpinnedOnly=true" : ""));
     state.selected = null;
     if (!unpinnedOnly) state.selectedId = null;
     await refresh();
-    toast(result.deleted === 1 ? "Deleted 1 entry" : `Deleted ${result.deleted} entries`);
+    toast(t(result.deleted === 1 ? "deletedOne" : "deletedMany", { count: result.deleted }));
   } catch (error) {
-    toast("Could not delete: " + error.message, true);
+    toast(t("deleteFailed", { error: error.message }), true);
   }
 }
 
@@ -418,9 +524,9 @@ function showSettings(settings) {
   $("set-port").value = settings.uiPort ?? "";
   $("set-language").value = settings.language ?? "";
   $("set-autostart").checked = settings.autostart;
-  $("port-hint").textContent = `Empty: automatic. Currently running on port ${settings.currentPort}.`;
+  $("port-hint").textContent = t("portHint", { port: settings.currentPort });
   $("restart-notice").hidden = !settings.restartRequired;
-  $("config-path").textContent = "Saved in " + settings.configPath;
+  $("config-path").textContent = t("savedIn", { path: settings.configPath });
 
   // Settings fixed by an environment variable are shown, but cannot be changed here.
   for (const field of document.querySelectorAll("[data-setting]")) {
@@ -429,7 +535,7 @@ function showSettings(settings) {
     field.classList.toggle("locked", locked);
     field.querySelector("input, select").disabled = locked;
     field.querySelector("small.env")?.remove();
-    if (locked) field.append(el("small", { class: "env" }, `Set by the environment variable ${ENVIRONMENT_VARIABLE[name]}.`));
+    if (locked) field.append(el("small", { class: "env" }, t("setByEnvironment", { variable: ENVIRONMENT_VARIABLE[name] })));
   }
 }
 
@@ -438,7 +544,7 @@ async function openSettings() {
     showSettings(await api("GET", "/settings"));
     $("settings").showModal();
   } catch (error) {
-    toast("Could not load the settings: " + error.message, true);
+    toast(t("settingsLoadFailed", { error: error.message }), true);
   }
 }
 
@@ -478,15 +584,16 @@ async function saveSettings(event) {
   if (!request) return;
   try {
     const settings = await api("PUT", "/settings", request);
+    applyLanguage(settings.language);
     showSettings(settings);
     if (settings.restartRequired) {
-      toast("Saved. Restart clipmcp to use the new port.");
+      toast(t("savedRestart"));
     } else {
       $("settings").close();
-      toast("Settings saved");
+      toast(t("settingsSaved"));
     }
   } catch (error) {
-    toast("Could not save: " + error.message, true);
+    toast(t("saveFailed", { error: error.message }), true);
   }
 }
 
@@ -568,9 +675,14 @@ document.addEventListener("keydown", (event) => {
 // Keep relative times fresh.
 setInterval(() => state.entries.length && renderList(), 60_000);
 
-refresh();
-connectEvents();
-if (location.hash === "#settings") openSettings(); // direct link to the settings, e.g. from the tray
+// Language first (from the settings, else the browser), then the content.
+api("GET", "/settings")
+  .then((settings) => applyLanguage(settings.language), () => applyLanguage(null))
+  .finally(() => {
+    refresh();
+    connectEvents();
+    if (location.hash === "#settings") openSettings(); // direct link to the settings, e.g. from the tray
+  });
 </script>
 </body>
 </html>
