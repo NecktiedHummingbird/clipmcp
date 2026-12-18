@@ -38,7 +38,7 @@ public sealed class TrayController(ITrayIcon tray, ClipService service, ChangeNo
     internal static IReadOnlyList<TrayMenuItem> BuildMenu(
         IReadOnlyList<ClipSummary> recent, Action openHistory, Action<long> copy, Action quit)
     {
-        var items = new List<TrayMenuItem> { new("Open history", openHistory), TrayMenuItem.Separator };
+        var items = new List<TrayMenuItem> { new("Open history in browser", openHistory), TrayMenuItem.Separator };
 
         items.AddRange(recent.Count == 0
             ? [new TrayMenuItem("(history is empty)")]

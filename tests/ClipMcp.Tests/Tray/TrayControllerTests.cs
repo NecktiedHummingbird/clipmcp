@@ -17,7 +17,7 @@ public sealed class TrayControllerTests
 
         var menu = TrayController.BuildMenu([Entry(2, "second", pinned: true), Entry(1, "first")], () => { }, copied.Add, () => { });
 
-        Assert.Equal(["Open history", "-", "📌 second", "first", "-", "Quit"], menu.Select(item => item.Label));
+        Assert.Equal(["Open history in browser", "-", "📌 second", "first", "-", "Quit"], menu.Select(item => item.Label));
         menu[3].OnClick!();
         Assert.Equal([1L], copied);
     }

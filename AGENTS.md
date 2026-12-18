@@ -185,7 +185,7 @@ License: MIT (`LICENSE`); it is shipped inside every release archive.
 
 - Tray icon (phase 2): `Tray/ITrayIcon` + `TrayController` exist with a null implementation.
   Planned: Linux StatusNotifierItem over D-Bus (`Tmds.DBus.Protocol`), Windows `Shell_NotifyIcon`,
-  macOS `NSStatusBar`. Menu: open history, recent entries, autostart toggle, quit (= stop the host).
+  macOS `NSStatusBar`. Menu: "Open history in browser" (also left click), recent entries, autostart toggle, quit (= stop the host). The UI URL comes from the host options (the port may be dynamic).
 - Windows: the host is a console app; a detached/autostarted host calls `FreeConsole()` (brief
   window flash). With the tray it should become a proper GUI-subsystem process.
 - GNOME without `wl-copy` (would need the focus-surface trick).
