@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>clipmcp – clipboard history</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='3' width='14' height='18' rx='2' fill='%234f7cff'/%3E%3Crect x='9' y='1.5' width='6' height='4' rx='1' fill='%23222'/%3E%3Cpath d='M8 10h8M8 14h8M8 18h5' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --panel: #ffffff; --border: #e2e5ea; --text: #1d2330; --muted: #6b7385;
+    --accent: #4f7cff; --accent-text: #ffffff; --hover: #f0f3f9; --selected: #e6edff; --danger: #d64545;
+    --code-bg: #f3f4f6; --radius: 8px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161b; --panel: #1b1e25; --border: #2b303a; --text: #e5e8ee; --muted: #8f97a8;
+      --hover: #232733; --selected: #263354; --code-bg: #12141a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
+  button, input, select { font: inherit; color: inherit; }
+
+  header { display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; display: flex; align-items: center; gap: 6px; }
+  .live { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .live.on { background: #2fb36b; }
+  #search { flex: 1 1 240px; min-width: 160px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+  select, .toggle { padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); max-width: 220px; }
+  .toggle { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+
+  main { flex: 1; display: grid; grid-template-columns: minmax(280px, 40%) 1fr; min-height: 0; }
+  #list { overflow-y: auto; border-right: 1px solid var(--border); background: var(--panel); }
+  .item { padding: 9px 14px; border-bottom: 1px solid var(--border); cursor: pointer; display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 8px; align-items: center; }
+  .item:hover { background: var(--hover); }
+  .item.selected { background: var(--selected); }
+  .kind { grid-row: span 2; width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--code-bg); color: var(--muted); }
+  .item .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .item .preview { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; grid-column: 2 / 4; }
+  .item .thumb { grid-column: 2 / 4; max-height: 48px; max-width: 120px; border-radius: 4px; border: 1px solid var(--border); }
+  .pin { color: var(--accent); }
+  .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
+  #more { margin: 12px auto; display: block; }
+
+  #detail { overflow-y: auto; padding: 18px 22px; }
+  #detail h2 { margin: 0 0 6px; font-size: 18px; word-break: break-word; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+  .meta span:nth-child(even) { color: var(--text); word-break: break-all; }
+  .actions { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .btn { padding: 7px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--panel); cursor: pointer; }
+  .btn:hover { background: var(--hover); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .btn.danger { color: var(--danger); }
+  kbd { font-size: 11px; opacity: .7; margin-left: 4px; }
+  pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 0 0 12px; font: 13px/1.45 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tabs button { padding: 4px 10px; border: 1px solid var(--border); background: var(--panel); border-radius: 6px; cursor: pointer; }
+  .tabs button.active { background: var(--selected); }
+  iframe { width: 100%; min-height: 320px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; }
+  .image { max-width: 100%; border: 1px solid var(--border); border-radius: var(--radius); background: repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+  .label { color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
+
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: var(--radius); opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: .92; }
+  #toast.error { background: var(--danger); color: #fff; }
+
+  .back { display: none; }
+  @media (max-width: 720px) { .back { display: inline-block; } main { grid-template-columns: 1fr; } #detail { display: none; } main.show-detail #list { display: none; } main.show-detail #detail { display: block; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="live" id="live" title="Live updates"></span>clipmcp</h1>
+  <input id="search" type="search" placeholder="Search…  ( / )" autocomplete="off">
+  <select id="agent"><option value="">All agents</option></select>
+  <select id="session"><option value="">All sessions</option></select>
+  <select id="kind">
+    <option value="">All kinds</option>
+    <option value="Text">Text</option>
+    <option value="Html">HTML</option>
+    <option value="Image">Image</option>
+  </select>
+  <label class="toggle"><input type="checkbox" id="pinned"> Pinned</label>
+</header>
+<main id="main">
+  <section id="list" aria-label="History"></section>
+  <section id="detail" aria-live="polite"><div class="empty">Select an entry.</div></section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const state = { entries: [], nextCursor: null, selectedId: null, selected: null, htmlTab: "rendered" };
+const KIND_LABEL = { Text: "Txt", Html: "</>", Image: "Img" };
+
+// ---------- helpers ----------
+
+/** Creates an element; children are nodes or strings (always inserted as text, never as HTML). */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "class") node.className = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (value !== undefined && value !== null && value !== false) node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat()) {
+    if (child !== null && child !== undefined && child !== false) node.append(child);
+  }
+  return node;
+}
+
+async function api(method, path, body) {
+  const response = await fetch("/api" + path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) {
+    let message = response.statusText;
+    try { message = (await response.json()).error ?? message; } catch { /* no JSON body */ }
+    throw new Error(message || "Request failed (" + response.status + ")");
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+let toastTimer;
+function toast(message, isError = false) {
+  const node = $("toast");
+  node.textContent = message;
+  node.className = "show" + (isError ? " error" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (node.className = ""), 2200);
+}
+
+const relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+function relativeTime(iso) {
+  const seconds = (new Date(iso) - Date.now()) / 1000;
+  const units = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60]];
+  for (const [unit, size] of units) {
+    if (Math.abs(seconds) >= size) return relativeFormat.format(Math.round(seconds / size), unit);
+  }
+  return relativeFormat.format(0, "second"); // "now" in the browser language
+}
+
+const formatDate = (iso) => new Date(iso).toLocaleString();
+const shortSession = (session) => (session && session.length > 12 ? session.slice(0, 8) + "…" : session);
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / 1024 / 1024).toFixed(1) + " MB";
+}
+
+// ---------- list ----------
+
+function currentFilter() {
+  const params = new URLSearchParams();
+  const add = (key, value) => value && params.set(key, value);
+  add("q", $("search").value.trim());
+  add("agent", $("agent").value);
+  add("session", $("session").value);
+  add("kind", $("kind").value);
+  if ($("pinned").checked) params.set("pinned", "true");
+  return params;
+}
+
+async function loadEntries({ append = false } = {}) {
+  const params = currentFilter();
+  if (append && state.nextCursor) params.set("before", state.nextCursor);
+  try {
+    const page = await api("GET", "/entries?" + params);
+    state.entries = append ? state.entries.concat(page.entries) : page.entries;
+    state.nextCursor = page.nextCursor;
+    renderList();
+  } catch (error) {
+    toast("Could not load the history: " + error.message, true);
+  }
+}
+
+function renderList() {
+  const list = $("list");
+  list.replaceChildren();
+
+  if (state.entries.length === 0) {
+    list.append(el("div", { class: "empty" }, currentFilter().toString() ? "No matching entries." : "The history is empty. Ask an agent to copy something!"));
+    return;
+  }
+
+  for (const entry of state.entries) {
+    list.append(el("div", {
+        class: "item" + (entry.id === state.selectedId ? " selected" : ""),
+        "data-id": entry.id,
+        onclick: () => select(entry.id),
+        ondblclick: () => copyEntry(entry.id),
+      },
+      el("div", { class: "kind", title: entry.kind }, KIND_LABEL[entry.kind] ?? "?"),
+      el("div", { class: "title", title: entry.title }, entry.pinned ? el("span", { class: "pin" }, "📌 ") : null, entry.title),
+      el("div", { class: "time", title: formatDate(entry.createdAt) }, relativeTime(entry.createdAt)),
+      entry.kind === "Image"
+        ? el("img", { class: "thumb", src: `/api/entries/${entry.id}/image`, alt: "", loading: "lazy" })
+        : el("div", { class: "preview" }, [entry.agent, shortSession(entry.session)].filter(Boolean).join(" · ") + (entry.preview ? " — " + entry.preview : "")),
+    ));
+  }
+
+  if (state.nextCursor) {
+    list.append(el("button", { id: "more", class: "btn", onclick: () => loadEntries({ append: true }) }, "Load more"));
+  }
+}
+
+async function loadFacets() {
+  try {
+    const facets = await api("GET", "/facets");
+    fillSelect($("agent"), facets.agents, "All agents", (value) => value);
+    fillSelect($("session"), facets.sessions, "All sessions", shortSession);
+  } catch { /* filters are optional */ }
+}
+
+function fillSelect(select, values, allLabel, label) {
+  const current = select.value;
+  select.replaceChildren(el("option", { value: "" }, allLabel), ...values.map((value) => el("option", { value, title: value }, label(value))));
+  select.value = values.includes(current) ? current : "";
+}
+
+// ---------- detail ----------
+
+async function select(id) {
+  state.selectedId = id;
+  document.querySelectorAll(".item").forEach((node) => node.classList.toggle("selected", Number(node.dataset.id) === id));
+  document.querySelector(`.item[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
+  $("main").classList.add("show-detail");
+  try {
+    state.selected = await api("GET", "/entries/" + id);
+    renderDetail();
+  } catch {
+    state.selected = null;
+    renderDetail();
+  }
+}
+
+function renderDetail() {
+  const detail = $("detail");
+  const entry = state.selected;
+  if (!entry) {
+    detail.replaceChildren(el("div", { class: "empty" }, "Select an entry."));
+    return;
+  }
+
+  const meta = [
+    ["Created", formatDate(entry.createdAt)],
+    ["Last copied", entry.lastUsedAt ? formatDate(entry.lastUsedAt) : null],
+    ["Agent", entry.agent],
+    ["Session", entry.session],
+    ["Directory", entry.workingDirectory],
+    ["Kind", entry.kind + (entry.imageWidth ? ` · ${entry.imageWidth}×${entry.imageHeight}` : "")],
+    ["Size", formatSize(entry.sizeBytes)],
+  ].filter(([, value]) => value);
+
+  detail.replaceChildren(
+    el("h2", {}, entry.title),
+    el("div", { class: "meta" }, meta.flatMap(([key, value]) => [el("span", {}, key), el("span", {}, value)])),
+    el("div", { class: "actions" },
+      el("button", { class: "btn primary", onclick: () => copyEntry(entry.id) }, "Copy to clipboard", el("kbd", {}, "↵")),
+      el("button", { class: "btn", onclick: () => togglePin(entry) }, entry.pinned ? "Unpin" : "Pin", el("kbd", {}, "P")),
+      el("button", { class: "btn danger", onclick: () => deleteEntry(entry) }, "Delete", el("kbd", {}, "Del")),
+      el("button", { class: "btn back", onclick: () => $("main").classList.remove("show-detail") }, "Back"),
+    ),
+    ...renderContent(entry),
+  );
+}
+
+function renderContent(entry) {
+  if (entry.kind === "Image") {
+    return [el("img", { class: "image", src: `/api/entries/${entry.id}/image`, alt: entry.title })];
+  }
+
+  if (entry.kind === "Html") {
+    const tab = (name, label) => el("button", { class: state.htmlTab === name ? "active" : "", onclick: () => { state.htmlTab = name; renderDetail(); } }, label);
+    // sandbox without flags: no scripts, no forms, no navigation. The page CSP also blocks remote images.
+    const body = state.htmlTab === "rendered"
+      ? el("iframe", { sandbox: "", srcdoc: entry.html, title: "HTML preview" })
+      : el("pre", {}, entry.html);
+    return [
+      el("div", { class: "tabs" }, tab("rendered", "Rendered"), tab("source", "Source")),
+      body,
+      entry.text ? el("div", { class: "label" }, "Plain-text fallback") : null,
+      entry.text ? el("pre", {}, entry.text) : null,
+    ];
+  }
+
+  return [el("pre", {}, entry.text ?? "")];
+}
+
+// ---------- actions ----------
+
+async function copyEntry(id) {
+  try {
+    await api("POST", `/entries/${id}/copy`);
+    toast("Copied to clipboard");
+  } catch (error) {
+    toast("Copy failed: " + error.message, true);
+  }
+}
+
+async function togglePin(entry) {
+  try {
+    await api("POST", `/entries/${entry.id}/pin`, { pinned: !entry.pinned });
+    await refresh();
+  } catch (error) {
+    toast("Could not change the pin: " + error.message, true);
+  }
+}
+
+async function deleteEntry(entry) {
+  if (!confirm(`Delete “${entry.title}”?`)) return;
+  try {
+    const index = state.entries.findIndex((e) => e.id === entry.id);
+    await api("DELETE", `/entries/${entry.id}`);
+    const next = state.entries[index + 1] ?? state.entries[index - 1];
+    state.selectedId = next?.id ?? null;
+    state.selected = null;
+    await refresh();
+    toast("Deleted");
+  } catch (error) {
+    toast("Could not delete: " + error.message, true);
+  }
+}
+
+/** Reloads list, filters and the selected entry, e.g. after a change in another process. */
+async function refresh() {
+  await Promise.all([loadEntries(), loadFacets()]);
+  if (state.selectedId !== null) {
+    try {
+      state.selected = await api("GET", "/entries/" + state.selectedId);
+    } catch {
+      state.selected = null;
+      state.selectedId = null;
+    }
+    renderDetail();
+    renderList();
+  }
+}
+
+// ---------- live updates ----------
+
+function connectEvents() {
+  const events = new EventSource("/api/events");
+  events.onopen = () => $("live").classList.add("on");
+  events.onerror = () => $("live").classList.remove("on"); // EventSource reconnects by itself
+  events.addEventListener("changed", () => refresh());
+}
+
+// ---------- input ----------
+
+let searchTimer;
+$("search").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadEntries(), 200);
+});
+for (const id of ["agent", "session", "kind", "pinned"]) {
+  $(id).addEventListener("change", () => loadEntries());
+}
+
+document.addEventListener("keydown", (event) => {
+  const inInput = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
+  if (event.key === "/" && !inInput) {
+    event.preventDefault();
+    $("search").focus();
+    return;
+  }
+  if (event.key === "Escape" && document.activeElement === $("search")) {
+    $("search").value = "";
+    $("search").blur();
+    loadEntries();
+    return;
+  }
+  if (inInput && !["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) return;
+
+  const index = state.entries.findIndex((entry) => entry.id === state.selectedId);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const next = state.entries[Math.max(0, Math.min(state.entries.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))];
+    if (next) select(next.id);
+  } else if (event.key === "Enter" && state.selectedId !== null) {
+    event.preventDefault();
+    copyEntry(state.selectedId);
+  } else if (!inInput && (event.key === "p" || event.key === "P") && state.selected) {
+    togglePin(state.selected);
+  } else if (!inInput && event.key === "Delete" && state.selected) {
+    deleteEntry(state.selected);
+  }
+});
+
+// Keep relative times fresh.
+setInterval(() => state.entries.length && renderList(), 60_000);
+
+refresh();
+connectEvents();
+</script>
+</body>
+</html>

@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The whole UI is one HTML file, served from memory. -->
+    <EmbeddedResource Include="wwwroot/index.html" LogicalName="index.html" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ClipMcp.Tests" />
   </ItemGroup>
 

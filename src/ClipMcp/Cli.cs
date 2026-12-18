@@ -1,4 +1,5 @@
 using ClipMcp.Mcp;
+using ClipMcp.Ui;
 
 namespace ClipMcp;
 
@@ -27,6 +28,9 @@ public static class Cli
         {
             case "serve":
                 return await McpServerCommand.RunAsync(rest);
+
+            case "ui":
+                return await UiCommand.RunAsync(rest);
 
             case "--version" or "-v" or "version":
                 Console.WriteLine(AppInfo.Version);

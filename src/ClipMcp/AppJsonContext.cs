@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using ClipMcp.Configuration;
 using ClipMcp.Mcp;
 using ClipMcp.Model;
+using ClipMcp.Ui;
 
 namespace ClipMcp;
 
@@ -19,6 +20,11 @@ namespace ClipMcp;
 [JsonSerializable(typeof(HistoryResult))]
 [JsonSerializable(typeof(ClipEntry))]
 [JsonSerializable(typeof(ClipSummary))]
+[JsonSerializable(typeof(InfoResponse))]
+[JsonSerializable(typeof(EntriesResponse))]
+[JsonSerializable(typeof(FacetsResponse))]
+[JsonSerializable(typeof(PinRequest))]
+[JsonSerializable(typeof(ErrorResponse))]
 [JsonSerializable(typeof(long))]
 [JsonSerializable(typeof(int))]
 [JsonSerializable(typeof(bool))]
