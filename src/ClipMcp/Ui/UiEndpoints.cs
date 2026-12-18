@@ -77,6 +77,11 @@ public static class UiEndpoints
         api.MapDelete("/entries/{id:long}", Results<NoContent, NotFound> (ClipService service, long id) =>
             service.Store.Delete(id) ? TypedResults.NoContent() : TypedResults.NotFound());
 
+        // Bulk delete: everything, or with unpinnedOnly=true everything except pinned entries.
+        // Ignores the UI filters on purpose: "all" means the whole history.
+        api.MapDelete("/entries", (ClipService service, bool? unpinnedOnly) =>
+            new DeleteAllResponse(service.Store.DeleteAll(keepPinned: unpinnedOnly ?? false)));
+
         // Server-sent events: one "changed" event whenever the history changes in any process.
         api.MapGet("/events", (ChangeNotifier notifier, HttpContext context, IHostApplicationLifetime lifetime) =>
         {

@@ -30,6 +30,8 @@
   #search { flex: 1 1 240px; min-width: 160px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
   select, .toggle { padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); max-width: 220px; }
   .toggle { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+  .bulk { margin-left: auto; display: flex; gap: 6px; }
+  .bulk .btn { padding: 6px 10px; }
 
   main { flex: 1; display: grid; grid-template-columns: minmax(280px, 40%) 1fr; min-height: 0; }
   #list { overflow-y: auto; border-right: 1px solid var(--border); background: var(--panel); }
@@ -84,6 +86,10 @@
     <option value="Image">Image</option>
   </select>
   <label class="toggle"><input type="checkbox" id="pinned"> Pinned</label>
+  <div class="bulk">
+    <button class="btn danger" id="delete-unpinned" title="Delete every entry that is not pinned">Delete unpinned</button>
+    <button class="btn danger" id="delete-all" title="Delete every entry, including pinned ones">Delete all</button>
+  </div>
 </header>
 <main id="main">
   <section id="list" aria-label="History"></section>
@@ -329,6 +335,23 @@ async function deleteEntry(entry) {
   }
 }
 
+/** Deletes the whole history (ignoring the filters), or everything except pinned entries. */
+async function deleteAll(unpinnedOnly) {
+  const question = unpinnedOnly
+    ? "Delete all unpinned entries? Pinned entries are kept. Filters are ignored."
+    : "Delete ALL entries, including pinned ones? Filters are ignored. This cannot be undone.";
+  if (!confirm(question)) return;
+  try {
+    const result = await api("DELETE", "/entries" + (unpinnedOnly ? "?unpinnedOnly=true" : ""));
+    state.selected = null;
+    if (!unpinnedOnly) state.selectedId = null;
+    await refresh();
+    toast(result.deleted === 1 ? "Deleted 1 entry" : `Deleted ${result.deleted} entries`);
+  } catch (error) {
+    toast("Could not delete: " + error.message, true);
+  }
+}
+
 /** Reloads list, filters and the selected entry, e.g. after a change in another process. */
 async function refresh() {
   await Promise.all([loadEntries(), loadFacets()]);
@@ -360,6 +383,8 @@ $("search").addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => loadEntries(), 200);
 });
+$("delete-unpinned").addEventListener("click", () => deleteAll(true));
+$("delete-all").addEventListener("click", () => deleteAll(false));
 for (const id of ["agent", "session", "kind", "pinned"]) {
   $(id).addEventListener("change", () => loadEntries());
 }

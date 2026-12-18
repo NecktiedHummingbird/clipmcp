@@ -28,6 +28,7 @@ namespace ClipMcp;
 [JsonSerializable(typeof(FacetsResponse))]
 [JsonSerializable(typeof(PinRequest))]
 [JsonSerializable(typeof(ErrorResponse))]
+[JsonSerializable(typeof(DeleteAllResponse))]
 [JsonSerializable(typeof(long))]
 [JsonSerializable(typeof(int))]
 [JsonSerializable(typeof(bool))]

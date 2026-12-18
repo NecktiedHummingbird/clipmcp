@@ -152,6 +152,34 @@ public sealed class HistoryStoreTests : IDisposable
     }
 
     [Fact]
+    public void DeleteAll_keeping_pinned_removes_only_unpinned_entries()
+    {
+        var store = CreateStore();
+        var pinned = store.Add(Text("keep me"));
+        store.SetPinned(pinned.Id, true);
+        store.Add(Text("one"));
+        store.Add(new NewClip { Title = "img", Kind = ClipKind.Image, Png = [9] });
+
+        Assert.Equal(2, store.DeleteAll(keepPinned: true));
+
+        Assert.Equal([pinned.Id], store.List(new HistoryQuery()).Select(entry => entry.Id));
+        Assert.Empty(store.List(new HistoryQuery { Search = "one" }));
+    }
+
+    [Fact]
+    public void DeleteAll_removes_pinned_entries_too()
+    {
+        var store = CreateStore();
+        var pinned = store.Add(Text("pinned"));
+        store.SetPinned(pinned.Id, true);
+        store.Add(Text("other"));
+
+        Assert.Equal(2, store.DeleteAll(keepPinned: false));
+        Assert.Empty(store.List(new HistoryQuery()));
+        Assert.Equal(0, store.DeleteAll(keepPinned: false));
+    }
+
+    [Fact]
     public void Deleted_entries_are_no_longer_found_by_search()
     {
         var store = CreateStore();

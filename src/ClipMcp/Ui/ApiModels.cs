@@ -12,3 +12,5 @@ public sealed record FacetsResponse(IReadOnlyList<string> Agents, IReadOnlyList<
 public sealed record PinRequest(bool Pinned);
 
 public sealed record ErrorResponse(string Error);
+
+public sealed record DeleteAllResponse(int Deleted);

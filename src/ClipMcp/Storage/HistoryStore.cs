@@ -221,6 +221,26 @@ public sealed class HistoryStore
     public bool Delete(long id) =>
         Execute("DELETE FROM entries WHERE id = $id;", id, null) > 0;
 
+    /// <summary>Deletes every entry, or every unpinned one, and frees the space.</summary>
+    /// <returns>The number of deleted entries.</returns>
+    public int DeleteAll(bool keepPinned)
+    {
+        int deleted;
+        using (var connection = Open())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = keepPinned ? "DELETE FROM entries WHERE pinned = 0;" : "DELETE FROM entries;";
+            deleted = command.ExecuteNonQuery();
+        }
+
+        if (deleted > 0)
+        {
+            Compact(); // a bulk delete can free a lot (images); give it back right away
+        }
+
+        return deleted;
+    }
+
     /// <summary>Gives space freed by deleted entries back to the file system.</summary>
     public void Compact()
     {
