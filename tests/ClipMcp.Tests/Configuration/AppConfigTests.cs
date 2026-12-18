@@ -45,4 +45,41 @@ public sealed class AppConfigTests : IDisposable
 
         Assert.Equal(500, config.MaxEntries);
     }
+
+    [Fact]
+    public void Saved_file_is_read_back_without_the_environment()
+    {
+        var path = Path.Combine(_dir, "config.json");
+        var config = new AppConfig { MaxEntries = 7, MaxEntryBytes = 2048, UiPort = null, Language = "de" };
+
+        AppConfig.Save(path, config);
+
+        Assert.Equal(config, AppConfig.ReadFile(path));
+        Assert.DoesNotContain("uiPort", File.ReadAllText(path)); // null = automatic, not written
+        Assert.False(File.Exists(path + ".tmp"));
+    }
+
+    [Fact]
+    public void Reports_which_settings_the_environment_overrides()
+    {
+        var environment = new Dictionary<string, string> { ["CLIPMCP_UI_PORT"] = "50000", ["CLIPMCP_LANGUAGE"] = "de_DE.UTF-8", ["CLIPMCP_MAX_ENTRIES"] = "nope" };
+
+        var overridden = AppConfig.OverriddenByEnvironment(name => environment.GetValueOrDefault(name));
+        var config = AppConfig.ApplyEnvironment(new AppConfig(), name => environment.GetValueOrDefault(name));
+
+        Assert.Equal(["uiPort", "language"], overridden.Order(StringComparer.Ordinal).Reverse());
+        Assert.Equal("de", config.Language);
+        Assert.Equal(500, config.MaxEntries); // invalid values are ignored
+    }
+
+    [Theory]
+    [InlineData("de", "de")]
+    [InlineData("de-AT", "de")]
+    [InlineData("de_DE.UTF-8", "de")]
+    [InlineData("EN-us", "en")]
+    [InlineData("fr-FR", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Language_codes_are_normalized(string? value, string? expected) =>
+        Assert.Equal(expected, AppConfig.NormalizeLanguage(value));
 }
