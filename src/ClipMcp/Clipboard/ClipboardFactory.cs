@@ -5,6 +5,11 @@ public static class ClipboardFactory
     /// <summary>Returns the clipboard implementation for the current operating system.</summary>
     public static IClipboard Create()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            return new WindowsClipboard();
+        }
+
         if (OperatingSystem.IsLinux())
         {
             return new WaylandClipboard();
