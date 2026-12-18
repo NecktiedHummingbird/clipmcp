@@ -162,7 +162,7 @@ Images are PNG only (no image library on purpose).
 
 Tools (part of the public contract — do not rename casually):
 
-- `copy_to_clipboard(text?, html?, imagePath?, imageBase64?, title?, agent?, session?)` —
+- `copy_to_clipboard(text?, html?, imagePath?, imageBase64?, title?, agent?, session?, sessionName?)` —
   relative `imagePath` is resolved in the satellite's working directory before forwarding.
 - `list_history(query?, limit=20, currentSessionOnly=false, agent?, pinnedOnly=false)`
 - `restore_from_history(id)`
@@ -170,6 +170,10 @@ Tools (part of the public contract — do not rename casually):
 
 Agent = `clientInfo.name` from the MCP handshake. Session = `CLAUDE_CODE_SESSION_ID` (set by Claude
 Code for child processes) or a random id per satellite process. Both can be overridden per call.
+Claude Code passes no session *name* to MCP servers, so names live in the `sessions` table (schema v2):
+shown is `coalesce(user_name, agent_name, auto_name)` — the user's (UI, `POST /api/sessions/rename`),
+the agent's (`sessionName`, kept until replaced), or the automatic one (`SessionNames.Automatic`:
+working folder + local time of the first copy).
 
 ## Configuration
 

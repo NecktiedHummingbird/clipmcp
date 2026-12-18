@@ -83,6 +83,11 @@ so I can paste it into an e-mail"*, *"Copy the screenshot.png"*.
 Agent and session are detected automatically (the MCP client name; Claude Code's session id or
 one id per server process) and can be overridden per call.
 
+Sessions get readable names, because ids like `1e05468d-…` are hard to filter by. Agents are asked
+to pass a short `sessionName` (the session's topic) on their first copy. Without one, the name is
+the working folder and the time of the first copy, e.g. `clipboard-mcp · 2026-12-18 09:52`.
+Rename a session in the history UI with ✎ next to its name; your name always wins.
+
 ## Commands
 
 | Command | |
