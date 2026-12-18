@@ -36,6 +36,9 @@ dnx NecktiedHummingbird.clipmcp --yes -- ui              # starts the host, open
 dnx NecktiedHummingbird.clipmcp --yes -- autostart on
 ```
 
+`dnx` not found? Some Linux SDK packages (e.g. Arch) ship only `dotnet`. Use `dotnet dnx`
+instead, in the MCP configuration too: command `dotnet`, arguments starting with `dnx`.
+
 Without a version, `dnx` runs the newest release. To stay on one, use
 `NecktiedHummingbird.clipmcp@0.3.0`.
 

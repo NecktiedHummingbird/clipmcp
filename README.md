@@ -112,8 +112,12 @@ With dnx, the command is `dnx` and the package goes first:
 ```
 
 `--yes` lets dnx download without asking (an MCP client cannot answer). To stay on one release,
-write `NecktiedHummingbird.clipmcp@0.3.0`. After an update, restart the host (`clipmcp stop`, or
-Quit in the tray) so the host runs the new release as well.
+write `NecktiedHummingbird.clipmcp@0.3.0`. After an update, restart the host
+(`dnx NecktiedHummingbird.clipmcp --yes -- stop`, or Quit in the tray) so the host runs the new
+release as well.
+
+`dnx` not found? Some Linux SDK packages (e.g. Arch) ship only `dotnet`. Use `dotnet dnx`
+instead, in the MCP configuration too: command `dotnet`, arguments starting with `dnx`.
 
 Then just ask: *"Copy the command to my clipboard"*, *"Put that table on the clipboard as HTML
 so I can paste it into an e-mail"*, *"Copy the screenshot.png"*.
