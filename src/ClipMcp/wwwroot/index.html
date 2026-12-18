@@ -369,7 +369,7 @@ function renderList() {
       },
       el("div", { class: "kind", title: entry.kind }, KIND_LABEL[entry.kind] ?? "?"),
       el("div", { class: "title", title: entry.title }, entry.pinned ? el("span", { class: "pin" }, "📌 ") : null, entry.title),
-      el("div", { class: "time", title: formatDate(entry.createdAt) }, relativeTime(entry.createdAt)),
+      el("div", { class: "time", title: formatDate(entry.createdAt), "data-time": entry.createdAt }, relativeTime(entry.createdAt)),
       entry.kind === "Image"
         ? el("img", { class: "thumb", src: `/api/entries/${entry.id}/image`, alt: "", loading: "lazy" })
         : el("div", { class: "preview" }, [entry.agent, entry.sessionName ?? shortSession(entry.session)].filter(Boolean).join(" · ") + (entry.preview ? " — " + entry.preview : "")),
@@ -693,7 +693,10 @@ document.addEventListener("keydown", (event) => {
 });
 
 // Keep relative times fresh.
-setInterval(() => state.entries.length && renderList(), 60_000);
+// Keeps "5 min ago" current. Only the texts change, so selection, focus and scrolling stay.
+setInterval(() => {
+  for (const node of document.querySelectorAll("[data-time]")) node.textContent = relativeTime(node.dataset.time);
+}, 15_000);
 
 // Language first (from the settings, else the browser), then the content.
 api("GET", "/settings")
