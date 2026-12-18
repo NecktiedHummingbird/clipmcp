@@ -90,7 +90,9 @@ jobs:
           if [ -f LICENSE ]; then cp LICENSE "dist/$name/"; fi
           cd dist
           if [ "$RUNNER_OS" = "Windows" ]; then
-            7z a -tzip "$name.zip" "$name" > /dev/null
+            # Flat archive: the WinGet manifest names clipmcp.exe by a fixed path, so it
+            # must not sit in a folder that carries the version.
+            (cd "$name" && 7z a -tzip "../$name.zip" * > /dev/null)
           else
             tar -czf "$name.tar.gz" "$name"
           fi
@@ -133,3 +135,30 @@ jobs:
             --generate-notes \
             --verify-tag \
             "${flags[@]}"
+
+  winget:
+    name: Submit to WinGet
+    needs: [verify, release]
+    # Stable releases only. Set the repository variable WINGET_PACKAGE_ID once the first version
+    # is in microsoft/winget-pkgs (that one is submitted by hand, see packaging/winget/README.md).
+    if: needs.verify.outputs.prerelease == 'false' && vars.WINGET_PACKAGE_ID != ''
+    runs-on: windows-latest
+    steps:
+      - name: Update the manifest and open a pull request in microsoft/winget-pkgs
+        shell: pwsh
+        env:
+          # Classic personal access token with scope public_repo: wingetcreate forks
+          # winget-pkgs under the token's account and opens the pull request from there.
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          PACKAGE_ID: ${{ vars.WINGET_PACKAGE_ID }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          if (-not $env:WINGET_TOKEN) {
+            Write-Output "::error::Secret WINGET_TOKEN is missing; WinGet was not updated."
+            exit 1
+          }
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/clipmcp-$env:VERSION-win-x64.zip"
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          # Keeps every other field of the previous manifest; only version, URL and hash change.
+          .\wingetcreate.exe update $env:PACKAGE_ID --version $env:VERSION --urls "$url|x64" --submit --token $env:WINGET_TOKEN
+          exit $LASTEXITCODE

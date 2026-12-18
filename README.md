@@ -31,7 +31,16 @@ plus a lightweight browser UI to search the history and copy any entry again.
 
 ## Install
 
-Download the archive for your platform from the
+**Windows (WinGet):**
+
+```powershell
+winget install <package id>
+```
+
+Before `winget upgrade`, stop the host (`clipmcp stop`), because Windows does not replace a
+running program. Before `winget uninstall`, turn off the autostart (`clipmcp autostart off`).
+
+**Manual install (all platforms):** download the archive for your platform from the
 [releases](../../releases), unpack it and put the folder somewhere permanent
 (e.g. `~/.local/opt/clipmcp`). Keep `clipmcp` and the `*sqlite3*` library together.
 
