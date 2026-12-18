@@ -101,7 +101,7 @@ public sealed class HistoryStore
         using var command = connection.CreateCommand();
         command.CommandText = $"""
             SELECT e.id, e.title, e.kind, e.text, e.html, e.image_width, e.image_height, e.size_bytes,
-                   e.agent, e.session, e.cwd, e.created_at, e.last_used_at, e.pinned, {Schema.SessionDisplayName}
+                   e.agent, e.session, e.cwd, e.created_at, coalesce(e.last_used_at, e.created_at), e.pinned, {Schema.SessionDisplayName}
             FROM entries e LEFT JOIN sessions s ON s.id = e.session
             WHERE e.id = $id;
             """;
@@ -127,7 +127,7 @@ public sealed class HistoryStore
             Session = GetNullableString(reader, 9),
             WorkingDirectory = GetNullableString(reader, 10),
             CreatedAt = FromUnixMs(reader.GetInt64(11)),
-            LastUsedAt = reader.IsDBNull(12) ? null : FromUnixMs(reader.GetInt64(12)),
+            LastUsedAt = FromUnixMs(reader.GetInt64(12)),
             Pinned = reader.GetInt64(13) != 0,
             SessionName = GetNullableString(reader, 14),
         };
@@ -151,7 +151,7 @@ public sealed class HistoryStore
 
         var sql = new StringBuilder($"""
             SELECT e.id, e.title, e.kind, substr(coalesce(e.text, e.html, ''), 1, 600), e.image_width, e.image_height,
-                   e.size_bytes, e.agent, e.session, e.cwd, e.created_at, e.last_used_at, e.pinned, {Schema.SessionDisplayName}
+                   e.size_bytes, e.agent, e.session, e.cwd, e.created_at, coalesce(e.last_used_at, e.created_at), e.pinned, {Schema.SessionDisplayName}
             FROM entries e LEFT JOIN sessions s ON s.id = e.session
             WHERE 1 = 1
             """);
@@ -197,7 +197,7 @@ public sealed class HistoryStore
                 Session = GetNullableString(reader, 8),
                 WorkingDirectory = GetNullableString(reader, 9),
                 CreatedAt = FromUnixMs(reader.GetInt64(10)),
-                LastUsedAt = reader.IsDBNull(11) ? null : FromUnixMs(reader.GetInt64(11)),
+                LastUsedAt = FromUnixMs(reader.GetInt64(11)),
                 Pinned = reader.GetInt64(12) != 0,
                 SessionName = GetNullableString(reader, 13),
             });

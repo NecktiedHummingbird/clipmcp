@@ -18,6 +18,7 @@ public sealed record ClipEntry
     public string? SessionName { get; init; }
     public string? WorkingDirectory { get; init; }
     public required DateTimeOffset CreatedAt { get; init; }
-    public DateTimeOffset? LastUsedAt { get; init; }
+    /// <summary>When the entry was last put on the clipboard: its creation, or the latest restore.</summary>
+    public required DateTimeOffset LastUsedAt { get; init; }
     public required bool Pinned { get; init; }
 }

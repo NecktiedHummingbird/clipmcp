@@ -422,7 +422,7 @@ function renderDetail() {
 
   const meta = [
     [t("created"), formatDate(entry.createdAt)],
-    [t("lastCopied"), entry.lastUsedAt ? formatDate(entry.lastUsedAt) : null],
+    [t("lastCopied"), formatDate(entry.lastUsedAt)],
     [t("agent"), entry.agent],
     [t("session"), entry.session ? el("span", { title: entry.session }, entry.sessionName ?? entry.session,
       el("button", { class: "rename", title: t("renameSession"), "aria-label": t("renameSession"), onclick: () => renameSession(entry) }, "✎")) : null],

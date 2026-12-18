@@ -8,7 +8,7 @@ public sealed class TrayControllerTests
     private static ClipSummary Entry(long id, string title, bool pinned = false) => new()
     {
         Id = id, Title = title, Kind = ClipKind.Text, Preview = "", SizeBytes = 1,
-        CreatedAt = DateTimeOffset.UnixEpoch, Pinned = pinned,
+        CreatedAt = DateTimeOffset.UnixEpoch, LastUsedAt = DateTimeOffset.UnixEpoch, Pinned = pinned,
     };
 
     private static TrayActions Actions(

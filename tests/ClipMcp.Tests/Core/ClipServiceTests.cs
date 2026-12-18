@@ -108,8 +108,6 @@ public sealed class ClipServiceTests : IDisposable
 
         Assert.Equal(png, _clipboard.Calls[0].Png);
         Assert.Equal(("<i>y</i>", "y"), (_clipboard.Calls[1].Html, _clipboard.Calls[1].Text));
-        Assert.NotNull(restoredImage!.LastUsedAt);
-        Assert.NotNull(restoredHtml!.LastUsedAt);
         Assert.Equal(2, _service.Store.List(new HistoryQuery()).Count);
         Assert.Null(await _service.RestoreAsync(9999, _ct));
     }

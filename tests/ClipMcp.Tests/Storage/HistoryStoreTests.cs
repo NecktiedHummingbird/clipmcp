@@ -14,8 +14,15 @@ public sealed class HistoryStoreTests : IDisposable
         Directory.Delete(_dir, recursive: true);
     }
 
-    private HistoryStore CreateStore(int maxEntries = 100) =>
-        new(Path.Combine(_dir, "history.db"), maxEntries);
+    private HistoryStore CreateStore(int maxEntries = 100, TimeProvider? time = null) =>
+        new(Path.Combine(_dir, "history.db"), maxEntries, time);
+
+    private sealed class ManualTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
 
     private static NewClip Text(string text, string? title = null, string? agent = null, string? session = null) => new()
     {
@@ -190,14 +197,18 @@ public sealed class HistoryStoreTests : IDisposable
     }
 
     [Fact]
-    public void MarkUsed_sets_last_used_timestamp()
+    public void Last_used_is_the_creation_until_the_entry_is_copied_again()
     {
-        var store = CreateStore();
+        var time = new ManualTime(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+        var store = CreateStore(time: time);
         var added = store.Add(Text("x"));
+        Assert.Equal(added.CreatedAt, added.LastUsedAt);
 
+        time.Now = time.Now.AddMinutes(5);
         Assert.True(store.MarkUsed(added.Id));
 
-        Assert.NotNull(store.Get(added.Id)!.LastUsedAt);
+        Assert.Equal(time.Now, store.Get(added.Id)!.LastUsedAt);
+        Assert.Equal(time.Now, Assert.Single(store.List(new HistoryQuery())).LastUsedAt);
     }
 
     [Fact]
