@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.NecktiedHummingbird/clipmcp",
+  "title": "clipmcp",
+  "description": "Puts text, HTML and images on the system clipboard and keeps a searchable history with a browser UI.",
+  "version": "{version}",
+  "packages": [
+    {
+      "registryType": "nuget",
+      "registryBaseUrl": "https://api.nuget.org/v3/index.json",
+      "identifier": "NecktiedHummingbird.clipmcp",
+      "version": "{version}",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "serve"
+        }
+      ],
+      "environmentVariables": []
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/NecktiedHummingbird/clipmcp",
+    "source": "github"
+  }
+}

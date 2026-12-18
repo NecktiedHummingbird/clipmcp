@@ -15,6 +15,38 @@
     <StripSymbols>true</StripSymbols>
   </PropertyGroup>
 
+  <!-- NuGet tool package, run with `dnx NecktiedHummingbird.clipmcp`. dotnet pack -r <rid> creates
+       the AOT package of one platform (on that platform); dotnet pack without -r the package that
+       points to them. -->
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>clipmcp</ToolCommandName>
+    <PackageId>NecktiedHummingbird.clipmcp</PackageId>
+    <PackageType>DotnetTool;McpServer</PackageType>
+    <ToolPackageRuntimeIdentifiers>linux-x64;linux-arm64;win-x64;osx-arm64</ToolPackageRuntimeIdentifiers>
+    <Description>MCP server that lets AI agents put text, HTML and images on the system clipboard, with a searchable history in the browser.</Description>
+    <PackageTags>mcp;mcp-server;clipboard;ai;agents;claude</PackageTags>
+    <PackageProjectUrl>https://github.com/NecktiedHummingbird/clipmcp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/NecktiedHummingbird/clipmcp</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- Debug symbols (.dbg/.pdb) would triple the package size; local publishes keep them. -->
+    <CopyOutputSymbolsToPublishDirectory Condition="'$(_IsPacking)' == 'true'">false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Own README for nuget.org: the repository README uses relative image links. -->
+    <None Include="../../docs/nuget/README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="$(IntermediateOutputPath)server.json" Pack="true" PackagePath="/.mcp/" Visible="false" />
+  </ItemGroup>
+
+  <!-- server.json carries the package version; fill it in instead of keeping it in sync by hand. -->
+  <Target Name="WriteMcpServerJson" BeforeTargets="GenerateNuspec;_GetPackageFiles">
+    <WriteLinesToFile File="$(IntermediateOutputPath)server.json"
+                      Lines="$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/.mcp/server.json').Replace('{version}', '$(PackageVersion)'))"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
   <ItemGroup>
     <!-- Kestrel for the history UI, and the generic host for the MCP server. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
