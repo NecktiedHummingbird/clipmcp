@@ -52,6 +52,8 @@ public static class Autostart
     public static string Location() =>
         OperatingSystem.IsWindows() ? $@"HKEY_CURRENT_USER\{WindowsRunKey}\{Name}" : EntryPath();
 
+    // The raw string literals take the line endings of the checked-out source file (CRLF on
+    // Windows); the files they become always use LF.
     internal static string BuildDesktopEntry(string fileName, IReadOnlyList<string> arguments) => $"""
         [Desktop Entry]
         Type=Application
@@ -62,14 +64,14 @@ public static class Autostart
         NoDisplay=true
         X-GNOME-Autostart-enabled=true
 
-        """;
+        """.ReplaceLineEndings("\n");
 
     internal static string BuildLaunchAgentPlist(string label, string fileName, IReadOnlyList<string> arguments)
     {
         var programArguments = new StringBuilder();
         foreach (var argument in new[] { fileName }.Concat(arguments))
         {
-            programArguments.Append("        <string>").Append(SecurityElement.Escape(argument)).AppendLine("</string>");
+            programArguments.Append("        <string>").Append(SecurityElement.Escape(argument)).Append("</string>\n");
         }
 
         return $"""
@@ -81,14 +83,14 @@ public static class Autostart
                 <string>{SecurityElement.Escape(label)}</string>
                 <key>ProgramArguments</key>
                 <array>
-            {programArguments.ToString().TrimEnd('\n', '\r')}
+            {programArguments.ToString().TrimEnd('\n')}
                 </array>
                 <key>RunAtLoad</key>
                 <true/>
             </dict>
             </plist>
 
-            """;
+            """.ReplaceLineEndings("\n");
     }
 
     internal static string BuildWindowsCommand(string fileName, IReadOnlyList<string> arguments) =>

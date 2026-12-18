@@ -1,5 +1,6 @@
 namespace ClipMcp.Clipboard.Wayland;
 
+/// <remarks>Always a POSIX path: <see cref="Path"/> would use '\' when the code runs on Windows (tests).</remarks>
 public static class WaylandSocketPath
 {
     /// <summary>Path of the compositor socket, or null if this is no Wayland session.</summary>
@@ -11,12 +12,12 @@ public static class WaylandSocketPath
             return null;
         }
 
-        if (Path.IsPathRooted(display))
+        if (display.StartsWith('/'))
         {
             return display;
         }
 
         var runtimeDir = getEnvironmentVariable("XDG_RUNTIME_DIR");
-        return string.IsNullOrEmpty(runtimeDir) ? null : Path.Combine(runtimeDir, display);
+        return string.IsNullOrEmpty(runtimeDir) ? null : $"{runtimeDir.TrimEnd('/')}/{display}";
     }
 }
