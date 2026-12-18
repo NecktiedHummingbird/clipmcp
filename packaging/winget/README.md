@@ -16,10 +16,10 @@ the exe in WinGet's own `PATH` folder, where the DLL would not be found, so the 
 
    ```powershell
    winget install Microsoft.WingetCreate
-   wingetcreate new https://github.com/<owner>/clipmcp/releases/download/vX.Y.Z/clipmcp-X.Y.Z-win-x64.zip
+   wingetcreate new https://github.com/NecktiedHummingbird/clipmcp/releases/download/vX.Y.Z/clipmcp-X.Y.Z-win-x64.zip
    ```
 
-   Answer the questions (package id e.g. `<Owner>.clipmcp`, publisher, name `clipmcp`,
+   Answer the questions (package id `NecktiedHummingbird.clipmcp`, publisher, name `clipmcp`,
    license `MIT`, short description). Choose **portable** as nested installer type and
    `clipmcp.exe` as nested installer file. Do not submit yet.
 3. Make sure the installer manifest (`*.installer.yaml`) contains:
@@ -52,7 +52,7 @@ Once the package is in winget-pkgs, configure the repository on GitHub
 
 | Kind | Name | Value |
 |---|---|---|
-| Variable | `WINGET_PACKAGE_ID` | the package id from step 2 |
+| Variable | `WINGET_PACKAGE_ID` | `NecktiedHummingbird.clipmcp` |
 | Secret | `WINGET_TOKEN` | classic personal access token with scope `public_repo` |
 
 Then the `winget` job of the release workflow runs after every stable release:

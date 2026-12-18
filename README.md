@@ -34,7 +34,7 @@ plus a lightweight browser UI to search the history and copy any entry again.
 **Windows (WinGet):**
 
 ```powershell
-winget install <package id>
+winget install NecktiedHummingbird.clipmcp
 ```
 
 Before `winget upgrade`, stop the host (`clipmcp stop`), because Windows does not replace a
