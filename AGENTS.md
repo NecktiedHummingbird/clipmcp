@@ -179,11 +179,28 @@ Code for child processes) or a random id per satellite process. Both can be over
 |---|---|---|
 | `maxEntries` (unpinned entries kept) | `CLIPMCP_MAX_ENTRIES` | 500 |
 | `maxEntryBytes` | `CLIPMCP_MAX_ENTRY_BYTES` | 10 MiB |
+| `language` | `CLIPMCP_LANGUAGE` | not set: browser language (UI) / system language (tray), English fallback |
 | `uiPort` | `CLIPMCP_UI_PORT` | not set: 47821 preferred, any free port if taken (same port on `::1` and `127.0.0.1`). Set (also `--port`): used strictly, host refuses to start if taken. Clients get the current URL from the host (`InfoResponse.UiUrl`), never assume the port. |
+
+The settings page (`GET/PUT /api/settings`, `SettingsService`) saves `config.json` (comments in it are
+lost) and applies values live: `HistoryStore.MaxEntries` + `Prune()`, `ClipService.MaxEntryBytes`,
+autostart via `IAutostartSwitch`, `SettingsService.Changed` → tray menu refresh. A new port only
+reports `restartRequired`. Settings set by environment variables are read-only there.
 
 Data directory: `$XDG_DATA_HOME/clipmcp` or `~/.local/share/clipmcp` (Linux),
 `~/Library/Application Support/clipmcp` (macOS), `%LOCALAPPDATA%\clipmcp` (Windows);
 override with `CLIPMCP_DATA_DIR`. Files: `history.db`, `config.json`, `host.sock`, `host.lock`, `host.log`.
+
+## Languages (en, de)
+
+- English is the default and the fallback for every missing text. Add new texts in **both** languages.
+- Web UI: `TEXTS` dictionary in `index.html`, `t(key, vars)`, static markup via `data-i18n`,
+  `data-i18n-title`, `data-i18n-placeholder`, `data-i18n-aria-label`. Language = setting, else
+  `navigator.languages`, else English.
+- Tray: `TrayTexts`; language = setting, else `SystemLanguage.Detect()` (POSIX locale variables,
+  `GetUserDefaultUILanguage`, `NSLocale` on macOS). `InvariantGlobalization` is on, so never rely on `CultureInfo`.
+- Not translated on purpose: MCP tool descriptions and results (read by agents), CLI output, logs,
+  API error messages.
 
 ## Code style
 
@@ -193,7 +210,7 @@ override with `CLIPMCP_DATA_DIR`. Files: `history.db`, `config.json`, `host.sock
   `[SupportedOSPlatform]` — keep pure helpers out of platform-attributed classes (CA1416 is an error in CI).
 - New dependencies only if clearly worth it (binary size, AOT compatibility). Versions go into
   `Directory.Packages.props`.
-- Code, comments, commit messages and UI texts in **English**.
+- Code, comments and commit messages in **English**; user-visible UI texts in English and German (see above).
 
 ## Git and releases
 

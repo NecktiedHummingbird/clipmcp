@@ -109,6 +109,10 @@ Search, filter by agent, session, kind or pinned state, look at text, rendered H
 and **copy any entry back to the clipboard** (button, double-click or <kbd>Enter</kbd>).
 Pin entries to keep them forever; delete what you do not need. New copies show up live.
 
+**Delete all** and **Delete unpinned** clear the whole history (filters are ignored).
+**Settings** edits the configuration below; the page and the tray menu are available in
+English and German.
+
 Shortcuts: <kbd>/</kbd> search · <kbd>↑</kbd>/<kbd>↓</kbd> select · <kbd>Enter</kbd> copy ·
 <kbd>P</kbd> pin · <kbd>Del</kbd> delete.
 
@@ -121,18 +125,21 @@ other websites. Agents reach the host only through a Unix socket in the private 
 
 ## Configuration
 
-Optional `config.json` in the data directory:
+Use **Settings** in the history UI, or edit `config.json` in the data directory:
 
 ```jsonc
 {
   "maxEntries": 500,          // unpinned entries kept; older ones are removed
   "maxEntryBytes": 10485760,  // size limit per entry (10 MiB)
-  "uiPort": 47821             // fixed UI port; omit it to let the host pick one (see below)
+  "uiPort": 47821,            // fixed UI port; omit it to let the host pick one (see below)
+  "language": "de"            // "en" or "de"; omit it to follow the browser / system
 }
 ```
 
-Environment variables override the file: `CLIPMCP_MAX_ENTRIES`, `CLIPMCP_MAX_ENTRY_BYTES`,
-`CLIPMCP_UI_PORT`, and `CLIPMCP_DATA_DIR` for the data directory itself.
+Changes from the settings page apply immediately, except a new port (restart the host).
+Environment variables override the file and cannot be changed in the UI: `CLIPMCP_MAX_ENTRIES`,
+`CLIPMCP_MAX_ENTRY_BYTES`, `CLIPMCP_UI_PORT`, `CLIPMCP_LANGUAGE`, and `CLIPMCP_DATA_DIR` for
+the data directory itself.
 
 | OS | Data directory |
 |---|---|
