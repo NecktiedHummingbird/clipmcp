@@ -65,6 +65,11 @@ public static class TrayIconFactory
             return new Windows.WindowsTray();
         }
 
+        if (OperatingSystem.IsMacOS())
+        {
+            return new Mac.MacTray();
+        }
+
         return new NullTrayIcon();
     }
 }
