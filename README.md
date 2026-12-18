@@ -13,6 +13,11 @@ plus a lightweight browser UI to search the history and copy any entry again.
 - **No extra tools:** talks to the Wayland compositor, Win32 and AppKit directly
 - **Local only:** data stays in a SQLite file on your machine; the UI listens on loopback only
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/history-dark.png">
+  <img src="docs/screenshots/history-light.png" alt="The history UI: a list of copied entries with agent and session, and an HTML entry shown rendered">
+</picture>
+
 ## How it works
 
 ```
@@ -114,6 +119,9 @@ While the host runs, an icon in the system tray (menu bar on macOS) gives quick 
 (click to copy one again), **Start at login** and **Quit** (stops the host, and with it the
 clipboard function).
 
+<img src="docs/screenshots/tray-menu.png" alt="Tray menu: open history, the recent entries, start at login, quit" height="260">&nbsp;&nbsp;
+<img src="docs/screenshots/tray-tooltip.png" alt="Tray tooltip: clipmcp, clipboard history for AI agents" height="105">
+
 On GNOME the tray needs the *AppIndicator and KStatusNotifierItem Support* extension; without
 a tray the host simply runs without icon. `CLIPMCP_NO_TRAY=1` turns the icon off.
 
@@ -140,6 +148,11 @@ other websites. Agents reach the host only through a Unix socket in the private 
 ## Configuration
 
 Use **Settings** in the history UI, or edit `config.json` in the data directory:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark.png">
+  <img src="docs/screenshots/settings-light.png" alt="The settings dialog: history size, size limit, port, language, start at login" width="560">
+</picture>
 
 ```jsonc
 {
