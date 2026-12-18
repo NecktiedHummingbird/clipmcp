@@ -13,7 +13,7 @@ public sealed class TrayControllerTests
 
     private static TrayActions Actions(
         Action<long>? copy = null, bool autostart = false, Action<bool>? setAutostart = null) =>
-        new(() => { }, copy ?? (_ => { }), () => autostart, setAutostart ?? (_ => { }), () => { });
+        new(() => TrayTexts.English, () => { }, copy ?? (_ => { }), () => autostart, setAutostart ?? (_ => { }), () => { });
 
     [Fact]
     public void Menu_lists_recent_entries_between_open_and_the_settings()
@@ -27,6 +27,18 @@ public sealed class TrayControllerTests
             menu.Select(item => item.Label));
         menu[3].OnClick!();
         Assert.Equal([1L], copied);
+    }
+
+    [Fact]
+    public void Menu_uses_the_texts_of_the_language()
+    {
+        var actions = Actions() with { Texts = () => TrayTexts.For("de") };
+
+        var menu = TrayController.BuildMenu([], actions);
+
+        Assert.Equal(
+            ["Verlauf im Browser öffnen", "-", "(Verlauf ist leer)", "-", "Beim Anmelden starten", "Beenden"],
+            menu.Select(item => item.Label));
     }
 
     [Fact]

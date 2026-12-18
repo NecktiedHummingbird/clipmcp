@@ -5,7 +5,9 @@ using ClipMcp.Ui;
 namespace ClipMcp.Tray;
 
 /// <summary>What the tray menu entries do; injected so the menu can be tested without a host.</summary>
+/// <param name="Texts">The menu texts in the current language (asked on every menu update).</param>
 public sealed record TrayActions(
+    Func<TrayTexts> Texts,
     Action OpenHistory,
     Action<long> Copy,
     Func<bool> IsAutostartEnabled,
@@ -14,7 +16,8 @@ public sealed record TrayActions(
 
 /// <summary>
 /// Keeps the tray menu in sync with the history: open the UI, copy a recent entry again,
-/// toggle autostart, quit the host.
+/// toggle autostart, quit the host. <see cref="Refresh"/> rebuilds it after other changes
+/// (language, autostart changed on the settings page).
 /// </summary>
 public sealed class TrayController(ITrayIcon tray, ClipService service, ChangeNotifier notifier, TrayActions actions)
 {
@@ -55,6 +58,9 @@ public sealed class TrayController(ITrayIcon tray, ClipService service, ChangeNo
         }
     }
 
+    /// <summary>Rebuilds the menu now, e.g. after the settings changed.</summary>
+    public void Refresh() => UpdateMenu();
+
     private void UpdateMenu()
     {
         var recent = service.Store.List(new HistoryQuery { Limit = RecentEntryCount });
@@ -72,16 +78,17 @@ public sealed class TrayController(ITrayIcon tray, ClipService service, ChangeNo
 
     internal static IReadOnlyList<TrayMenuItem> BuildMenu(IReadOnlyList<ClipSummary> recent, TrayActions actions)
     {
-        var items = new List<TrayMenuItem> { new("Open history in browser", actions.OpenHistory), TrayMenuItem.Separator };
+        var texts = actions.Texts();
+        var items = new List<TrayMenuItem> { new(texts.OpenHistory, actions.OpenHistory), TrayMenuItem.Separator };
 
         items.AddRange(recent.Count == 0
-            ? [new TrayMenuItem("(history is empty)")]
+            ? [new TrayMenuItem(texts.EmptyHistory)]
             : recent.Select(entry => new TrayMenuItem(Label(entry), () => actions.Copy(entry.Id))));
 
         var autostart = actions.IsAutostartEnabled();
         items.Add(TrayMenuItem.Separator);
-        items.Add(new TrayMenuItem("Start at login", () => actions.SetAutostart(!autostart), IsChecked: autostart));
-        items.Add(new TrayMenuItem("Quit", actions.Quit));
+        items.Add(new TrayMenuItem(texts.StartAtLogin, () => actions.SetAutostart(!autostart), IsChecked: autostart));
+        items.Add(new TrayMenuItem(texts.Quit, actions.Quit));
         return items;
     }
 

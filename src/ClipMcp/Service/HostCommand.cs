@@ -99,17 +99,20 @@ public static class HostCommand
         }
 
         var service = app.Services.GetRequiredService<ClipService>();
+        var settings = app.Services.GetRequiredService<SettingsService>();
         using var tray = TrayIconFactory.Create();
         var trayController = new TrayController(
             tray,
             service,
             app.Services.GetRequiredService<ChangeNotifier>(),
             new TrayActions(
+                Texts: () => TrayTexts.For(SystemLanguage.Resolve(settings.Language)),
                 OpenHistory: () => BrowserLauncher.TryOpen(options.UiUrl),
                 Copy: id => _ = RestoreFromTrayAsync(service, id),
                 IsAutostartEnabled: Autostart.IsEnabled,
                 SetAutostart: SetAutostartFromTray,
                 Quit: app.Lifetime.StopApplication));
+        settings.Changed += trayController.Refresh;
         var trayTask = trayController.RunAsync(app.Lifetime.ApplicationStopping);
 
         await app.WaitForShutdownAsync();
