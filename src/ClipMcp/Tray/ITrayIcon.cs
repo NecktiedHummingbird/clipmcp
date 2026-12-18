@@ -60,6 +60,11 @@ public static class TrayIconFactory
             return new Linux.StatusNotifierTray();
         }
 
+        if (OperatingSystem.IsWindows())
+        {
+            return new Windows.WindowsTray();
+        }
+
         return new NullTrayIcon();
     }
 }
