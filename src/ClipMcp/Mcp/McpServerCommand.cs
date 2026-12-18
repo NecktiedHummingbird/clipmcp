@@ -1,26 +1,27 @@
-using ClipMcp.Clipboard;
 using ClipMcp.Configuration;
-using ClipMcp.Core;
-using ClipMcp.Storage;
+using ClipMcp.Service;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace ClipMcp.Mcp;
 
-/// <summary><c>clipmcp serve</c>: MCP server on stdin/stdout, one process per agent session.</summary>
+/// <summary>
+/// <c>clipmcp serve</c>: MCP server on stdin/stdout, one process per agent session.
+/// A thin satellite: every tool call is forwarded to the host.
+/// </summary>
 public static class McpServerCommand
 {
     private const string Instructions = """
         clipmcp puts content on the user's system clipboard and keeps a searchable history.
         Use copy_to_clipboard whenever the user asks you to copy something (code, a command, an answer,
         a formatted text or an image) so they can paste it elsewhere. Always give a meaningful title.
+        The clipboard is managed by a background service (the clipmcp host). If a tool reports that it
+        is not running, ask the user before calling start_host.
         """;
 
     public static async Task<int> RunAsync(string[] args)
     {
-        var config = AppConfig.Load();
-
         // DisableDefaults: do not read appsettings.json etc. from the agent's working directory.
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true, Args = args });
 
@@ -29,12 +30,7 @@ public static class McpServerCommand
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
         builder.Services
-            .AddSingleton(new HistoryStore(AppPaths.DatabasePath, config.MaxEntries))
-            .AddSingleton(ClipboardFactory.Create())
-            .AddSingleton(services => new ClipService(
-                services.GetRequiredService<HistoryStore>(),
-                services.GetRequiredService<IClipboard>(),
-                config.MaxEntryBytes))
+            .AddSingleton(new HostClient(AppPaths.SocketPath))
             .AddSingleton<SessionContext>();
 
         builder.Services

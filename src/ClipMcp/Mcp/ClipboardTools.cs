@@ -1,15 +1,22 @@
 using System.ComponentModel;
-using ClipMcp.Clipboard;
 using ClipMcp.Core;
-using ClipMcp.Model;
+using ClipMcp.Service;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 namespace ClipMcp.Mcp;
 
+/// <summary>
+/// MCP tools of a satellite. All work happens in the host; these methods forward the calls
+/// over the host's socket and turn failures into messages the agent can act on.
+/// </summary>
 [McpServerToolType]
-public sealed class ClipboardTools(ClipService service, SessionContext sessionContext)
+public sealed class ClipboardTools(HostClient host, SessionContext sessionContext)
 {
+    internal const string HostNotRunningMessage =
+        "The clipmcp host is not running, so the clipboard cannot be used. " +
+        "Ask the user whether it should be started. Only if they agree, call start_host and then try again.";
+
     [McpServerTool(Name = "copy_to_clipboard", Title = "Copy to clipboard", Destructive = false, OpenWorld = false)]
     [Description("""
         Puts content on the user's system clipboard so they can paste it anywhere, and records it in the
@@ -21,7 +28,7 @@ public sealed class ClipboardTools(ClipService service, SessionContext sessionCo
         McpServer server,
         [Description("Plain text to copy. With 'html' it is the plain-text fallback.")] string? text = null,
         [Description("HTML to copy as rich text (e.g. for pasting into mail or office applications).")] string? html = null,
-        [Description("Absolute path of a local PNG file to copy as image.")] string? imagePath = null,
+        [Description("Path of a local PNG file to copy as image.")] string? imagePath = null,
         [Description("PNG image as base64 or data URL. Prefer 'imagePath' when the file exists locally.")] string? imageBase64 = null,
         [Description("Short title for the history (max. 60 characters). Generated from the content if omitted.")] string? title = null,
         [Description("Overrides the agent name shown in the history. Normally detected automatically.")] string? agent = null,
@@ -32,7 +39,8 @@ public sealed class ClipboardTools(ClipService service, SessionContext sessionCo
         {
             Text = text,
             Html = html,
-            ImagePath = imagePath,
+            // The host runs in another directory: resolve relative paths here.
+            ImagePath = string.IsNullOrWhiteSpace(imagePath) ? null : Path.GetFullPath(imagePath, sessionContext.WorkingDirectory),
             ImageBase64 = imageBase64,
             Title = title,
             Agent = string.IsNullOrWhiteSpace(agent) ? SessionContext.GetAgent(server) : agent,
@@ -40,29 +48,23 @@ public sealed class ClipboardTools(ClipService service, SessionContext sessionCo
             WorkingDirectory = sessionContext.WorkingDirectory,
         };
 
-        var entry = await Run(() => service.CopyAsync(request, cancellationToken));
+        var entry = await CallHost(() => host.CopyAsync(request, cancellationToken));
         return new CopyResult(entry.Id, entry.Title, entry.Kind, entry.SizeBytes,
             $"Copied to the clipboard as history entry {entry.Id}.");
     }
 
     [McpServerTool(Name = "list_history", Title = "List clipboard history", ReadOnly = true, OpenWorld = false)]
     [Description("Lists recent clipboard history entries (newest first) with id, title, kind, time, agent, session and a short preview.")]
-    public HistoryResult ListHistory(
+    public async Task<HistoryResult> ListHistory(
         [Description("Full-text search over title and content (word prefixes).")] string? query = null,
         [Description("Maximum number of entries (1-100).")] int limit = 20,
         [Description("Only entries copied in the current agent session.")] bool currentSessionOnly = false,
         [Description("Only entries of this agent.")] string? agent = null,
-        [Description("Only pinned entries.")] bool pinnedOnly = false)
+        [Description("Only pinned entries.")] bool pinnedOnly = false,
+        CancellationToken cancellationToken = default)
     {
-        var entries = service.Store.List(new HistoryQuery
-        {
-            Search = query,
-            Limit = Math.Clamp(limit, 1, 100),
-            Session = currentSessionOnly ? sessionContext.SessionId : null,
-            Agent = agent,
-            PinnedOnly = pinnedOnly,
-        });
-
+        var entries = await CallHost(() => host.ListAsync(
+            query, Math.Clamp(limit, 1, 100), currentSessionOnly ? sessionContext.SessionId : null, agent, pinnedOnly, cancellationToken));
         return new HistoryResult(entries, entries.Count);
     }
 
@@ -72,21 +74,47 @@ public sealed class ClipboardTools(ClipService service, SessionContext sessionCo
         [Description("Id of the history entry.")] long id,
         CancellationToken cancellationToken = default)
     {
-        var entry = await Run(() => service.RestoreAsync(id, cancellationToken))
-            ?? throw new McpException($"History entry {id} does not exist.");
-
+        var entry = await CallHost(() => host.RestoreAsync(id, cancellationToken));
         return new CopyResult(entry.Id, entry.Title, entry.Kind, entry.SizeBytes,
             $"History entry {entry.Id} is on the clipboard again.");
     }
 
+    [McpServerTool(Name = "start_host", Title = "Start the clipboard host", Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("""
+        Starts the clipmcp host, the background service that owns the clipboard and keeps the history.
+        Only call this after the user has explicitly agreed to start it (for example after another tool
+        reported that the host is not running). Does nothing if it is already running.
+        """)]
+    public async Task<string> StartHost(CancellationToken cancellationToken = default)
+    {
+        if (await host.TryGetInfoAsync(cancellationToken) is { } running)
+        {
+            return $"The clipmcp host is already running (history: {running.UiUrl}).";
+        }
+
+        try
+        {
+            var info = await HostLauncher.EnsureRunningAsync(host, cancellationToken);
+            return $"The clipmcp host is running now (history: {info.UiUrl}). You can retry the clipboard operation.";
+        }
+        catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            throw new McpException("Could not start the clipmcp host: " + ex.Message, ex);
+        }
+    }
+
     /// <summary>Turns expected failures into tool errors whose message the agent can read.</summary>
-    private static async Task<T> Run<T>(Func<Task<T>> action)
+    private static async Task<T> CallHost<T>(Func<Task<T>> call)
     {
         try
         {
-            return await action();
+            return await call();
         }
-        catch (Exception ex) when (ex is InvalidCopyRequestException or ClipboardException)
+        catch (HostNotRunningException ex)
+        {
+            throw new McpException(HostNotRunningMessage, ex);
+        }
+        catch (HostRequestException ex)
         {
             throw new McpException(ex.Message, ex);
         }
