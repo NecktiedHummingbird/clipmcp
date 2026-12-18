@@ -1,7 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4.5 4 91 91" width="256" height="256">
   <!--
     The clipmcp icon. This file is the source of truth: it is embedded into the binary and
     rasterized for the tray at runtime (src/ClipMcp/Tray/IconSvg.cs).
+    The square viewBox touches the shapes at the top and bottom (no margin there).
     Supported subset: <rect> with x, y, width, height, rx (optional) and fill (#rgb / #rrggbb),
     painted in document order. Other drawing elements are rejected by the tests.
     data-template="transparent": cut out of the black-only macOS menu bar variant

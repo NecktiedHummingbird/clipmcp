@@ -14,7 +14,7 @@ public sealed class TrayIconArtTests
 
         Assert.Equal(size * size * 4, rgba.Length);
         Assert.Equal(0, Alpha(rgba, size, 0, 0));                    // corner: transparent
-        Assert.Equal(255, Alpha(rgba, size, size / 2, size * 9 / 10)); // board: opaque
+        Assert.Equal(255, Alpha(rgba, size, size / 2, size * 19 / 20)); // board below the paper: opaque
         var center = ((size * size / 2) + size / 2) * 4;
         Assert.True(rgba[center] > 200 || rgba[center + 2] > 150);     // paper or line
     }
@@ -30,8 +30,8 @@ public sealed class TrayIconArtTests
             Assert.Equal(0, rgba[i] | rgba[i + 1] | rgba[i + 2]);
         }
 
-        Assert.Equal(255, Alpha(rgba, size, size / 2, size * 9 / 10)); // board
-        Assert.Equal(0, Alpha(rgba, size, size * 3 / 10 + 1, size / 2)); // paper area left of the lines
+        Assert.Equal(255, Alpha(rgba, size, size / 2, size * 19 / 20)); // board below the paper
+        Assert.Equal(0, Alpha(rgba, size, size / 4 + 1, size / 2)); // paper area left of the lines
     }
 
     [Fact]
