@@ -1,3 +1,4 @@
+using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using ClipMcp.Clipboard;
 using ClipMcp.Core;
@@ -107,12 +108,16 @@ public static class UiEndpoints
             // End the stream on shutdown too; otherwise Kestrel waits for open streams.
             var cancellation = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime.ApplicationStopping);
             context.Response.RegisterForDispose(cancellation);
-            return TypedResults.ServerSentEvents(Changes(notifier, cancellation.Token), eventType: "changed");
+            return TypedResults.ServerSentEvents(Changes(notifier, cancellation.Token));
         });
     }
 
-    private static async IAsyncEnumerable<string> Changes(ChangeNotifier notifier, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private static async IAsyncEnumerable<SseItem<string>> Changes(ChangeNotifier notifier, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        // Sent right away: the response (and so the browser's "open" event) only goes out with the
+        // first event. The UI uses "open" for the live indicator and to read the host version.
+        yield return new SseItem<string>("1", "ready");
+
         while (true)
         {
             try
@@ -124,7 +129,7 @@ public static class UiEndpoints
                 yield break;
             }
 
-            yield return "1";
+            yield return new SseItem<string>("1", "changed");
         }
     }
 
