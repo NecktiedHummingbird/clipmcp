@@ -8,7 +8,24 @@ plus a lightweight browser UI to search the history and copy any entry again.
 - **Lightweight:** one Native AOT binary (~20 MB) plus the SQLite library, no runtime needed;
   the UI is a single HTML page in your browser
 - **History with context:** title, content, time, agent and session of every copy
+- **No extra tools:** talks to the Wayland compositor, Win32 and AppKit directly
 - **Local only:** data stays in a SQLite file on your machine; the UI listens on loopback only
+
+## How it works
+
+```
+ agent ──stdio──▶ clipmcp serve ─┐
+ agent ──stdio──▶ clipmcp serve ─┼─ Unix socket ─▶ clipmcp host ──▶ system clipboard
+ agent ──stdio──▶ clipmcp serve ─┘                      │   └──────▶ history (SQLite)
+                                                        └─ loopback HTTP ─▶ history UI in your browser
+```
+
+- **`clipmcp host`** runs in the background (start it once, or at login). It owns the clipboard,
+  keeps the history and serves the UI. On Wayland the content only stays pasteable while the
+  host runs, because Wayland has no clipboard storage of its own.
+- **`clipmcp serve`** is what you register in your agent. One small process per agent session
+  that forwards everything to the host. If the host is not running, the agent is told to ask
+  you; with your consent it can start it with the `start_host` tool.
 
 ## Install
 
@@ -16,9 +33,17 @@ Download the archive for your platform from the
 [releases](../../releases), unpack it and put the folder somewhere permanent
 (e.g. `~/.local/opt/clipmcp`). Keep `clipmcp` and the `*sqlite3*` library together.
 
-**Linux:** clipmcp uses `wl-copy` from [wl-clipboard](https://github.com/bugaevc/wl-clipboard)
-(`pacman -S wl-clipboard`, `apt install wl-clipboard`, `dnf install wl-clipboard`).
-Only Wayland sessions are supported.
+Start the host and let it start at login:
+
+```sh
+clipmcp host &              # or: clipmcp ui (starts the host and opens the history)
+clipmcp autostart on
+```
+
+**Linux:** Wayland sessions only. clipmcp uses the data-control protocol, which KDE Plasma,
+Sway, Hyprland and other wlroots-based compositors provide. GNOME does not; there clipmcp falls
+back to `wl-copy` from [wl-clipboard](https://github.com/bugaevc/wl-clipboard), so install that
+package on GNOME.
 
 **macOS:** the binaries are not notarized yet. After unpacking, remove the quarantine flag:
 `xattr -d com.apple.quarantine clipmcp libe_sqlite3.dylib`.
@@ -51,16 +76,22 @@ so I can paste it into an e-mail"*, *"Copy the screenshot.png"*.
 | `copy_to_clipboard` | Copies `text`, `html` (optionally with `text` as plain-text fallback) or a PNG image (`imagePath` or `imageBase64`), with an optional `title`. |
 | `list_history` | Lists recent entries; search with `query`, filter with `currentSessionOnly`, `agent`, `pinnedOnly`. |
 | `restore_from_history` | Puts an entry (by `id`) on the clipboard again. |
+| `start_host` | Starts the host in the background. Agents are told to call it only after asking you. |
 
 Agent and session are detected automatically (the MCP client name; Claude Code's session id or
 one id per server process) and can be overridden per call.
 
-## History UI
+## Commands
 
-```sh
-clipmcp ui              # starts the UI and opens it in the browser
-clipmcp ui --no-browser --port 47821
-```
+| Command | |
+|---|---|
+| `clipmcp host [--port N] [--open]` | Run the host in the foreground (Ctrl+C stops it). |
+| `clipmcp ui` | Open the history in the browser; starts the host in the background if needed. |
+| `clipmcp status` / `clipmcp stop` | Show whether the host runs / stop it. |
+| `clipmcp autostart on\|off\|status` | Start the host at login (XDG autostart, Windows Run key, macOS LaunchAgent). |
+| `clipmcp serve` | The MCP server for agents (stdio). |
+
+## History UI
 
 Search, filter by agent, session, kind or pinned state, look at text, rendered HTML and images,
 and **copy any entry back to the clipboard** (button, double-click or <kbd>Enter</kbd>).
@@ -70,7 +101,7 @@ Shortcuts: <kbd>/</kbd> search · <kbd>↑</kbd>/<kbd>↓</kbd> select · <kbd>E
 <kbd>P</kbd> pin · <kbd>Del</kbd> delete.
 
 The UI binds to `::1` (if IPv6 is available) and `127.0.0.1` only, and rejects requests from
-other websites. Starting it a second time just opens the browser.
+other websites. Agents reach the host only through a Unix socket in the private data directory.
 
 ## Configuration
 
@@ -99,7 +130,7 @@ Environment variables override the file: `CLIPMCP_MAX_ENTRIES`, `CLIPMCP_MAX_ENT
 |---|---|---|---|
 | Windows | `CF_UNICODETEXT` | `HTML Format` + text fallback | `PNG` + `CF_DIB` |
 | macOS | `public.utf8-plain-text` | `public.html` + text fallback | `public.png` |
-| Linux (Wayland) | `text/plain` | `text/html` only (no fallback yet) | `image/png` |
+| Linux (Wayland) | `text/plain` (+ `UTF8_STRING` …) | `text/html` + text fallback | `image/png` |
 
 Images must be PNG.
 
@@ -118,7 +149,7 @@ Native AOT has to be built on the target operating system.
 ## Roadmap
 
 - Tray / menu bar icon (open history, recent entries, autostart, quit)
-- HTML with plain-text fallback on Wayland
+- GNOME without wl-copy
 - Signed and notarized macOS binaries
 
 ## License
