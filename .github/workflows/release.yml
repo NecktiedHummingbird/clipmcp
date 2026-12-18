@@ -30,7 +30,11 @@ jobs:
           fi
           version="${BASH_REMATCH[1]}"
 
-          git fetch --no-tags origin main
+          # The checkout (fetch-depth: 0) already fetched all branches; no second network call.
+          if ! git rev-parse --verify --quiet origin/main > /dev/null; then
+            echo "::error::origin/main is missing; the checkout must fetch all branches (fetch-depth: 0)"
+            exit 1
+          fi
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::Tag '$tag' does not point to a commit on main"
             exit 1
