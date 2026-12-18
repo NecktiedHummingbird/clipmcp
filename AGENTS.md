@@ -82,7 +82,7 @@ dotnet publish src/ClipMcp -c Release -r linux-x64 -o publish   # Native AOT
      API/IPC models, config — needs a `[JsonSerializable]` entry. Use the `JsonTypeInfo` overloads
      (e.g. `TypedResults.Json(value, AppJsonContext.Default.X)`).
    - P/Invoke with `[LibraryImport]`, never `[DllImport]`. `"libc"` resolves on Linux and macOS.
-   - No reflection-based discovery; MCP tools via `WithTools<ClipboardTools>(AppJsonContext.Default.Options)`.
+   - No reflection-based discovery; MCP tools via `WithTools<ClipboardTools>(AppJsonContext.McpOptions)`.
    - Regexes via `[GeneratedRegex]`.
    - MCP tool results use `AppJsonContext.McpOptions` (relaxed encoder: umlauts stay readable, saves
      tokens); UI/IPC keep the strict default. Emoji are escaped either way (System.Text.Json limitation).
