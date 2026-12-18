@@ -1,0 +1,19 @@
+namespace ClipMcp.Model;
+
+/// <summary>Compact list item: no full content, only a short preview.</summary>
+public sealed record ClipSummary
+{
+    public required long Id { get; init; }
+    public required string Title { get; init; }
+    public required ClipKind Kind { get; init; }
+    public required string Preview { get; init; }
+    public int? ImageWidth { get; init; }
+    public int? ImageHeight { get; init; }
+    public required long SizeBytes { get; init; }
+    public string? Agent { get; init; }
+    public string? Session { get; init; }
+    public string? WorkingDirectory { get; init; }
+    public required DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset? LastUsedAt { get; init; }
+    public required bool Pinned { get; init; }
+}
