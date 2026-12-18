@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ClipMcp/ClipMcp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ClipMcp.Tests/ClipMcp.Tests.csproj" />
+  </Folder>
+</Solution>

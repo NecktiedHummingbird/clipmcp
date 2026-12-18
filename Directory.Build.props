@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <!-- Default version for local builds; CI passes -p:Version=<tag without v>. -->
+    <Version>0.0.0-dev</Version>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Authors>clipmcp contributors</Authors>
+    <Product>clipmcp</Product>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+</Project>
