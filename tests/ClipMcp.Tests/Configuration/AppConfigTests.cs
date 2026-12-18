@@ -14,7 +14,7 @@ public sealed class AppConfigTests : IDisposable
         var config = AppConfig.Load(Path.Combine(_dir, "missing.json"), _ => null);
 
         Assert.Equal(500, config.MaxEntries);
-        Assert.Equal(AppConfig.DefaultUiPort, config.UiPort);
+        Assert.Null(config.UiPort); // not configured: the host picks a port
     }
 
     [Fact]

@@ -18,4 +18,41 @@ public sealed class LoopbackAddressTests
         Assert.Equal([IPAddress.IPv6Loopback, IPAddress.Loopback], LoopbackAddress.GetListenAddresses(useIPv6: true));
         Assert.Equal([IPAddress.Loopback], LoopbackAddress.GetListenAddresses(useIPv6: false));
     }
+
+    [Fact]
+    public void Preferred_port_is_used_when_free()
+    {
+        var free = FreePort();
+
+        Assert.Equal(free, LoopbackAddress.FindFreePort(free, useIPv6: false));
+    }
+
+    [Fact]
+    public void Another_port_is_chosen_when_the_preferred_one_is_taken()
+    {
+        var blocker = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        blocker.Start();
+        try
+        {
+            var taken = ((IPEndPoint)blocker.LocalEndpoint).Port;
+
+            var port = LoopbackAddress.FindFreePort(taken, useIPv6: false);
+
+            Assert.NotEqual(taken, port);
+            Assert.InRange(port, 1, 65535);
+        }
+        finally
+        {
+            blocker.Stop();
+        }
+    }
+
+    private static int FreePort()
+    {
+        var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
 }

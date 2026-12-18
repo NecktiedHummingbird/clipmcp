@@ -85,7 +85,7 @@ one id per server process) and can be overridden per call.
 
 | Command | |
 |---|---|
-| `clipmcp host [--port N] [--open]` | Run the host in the foreground (Ctrl+C stops it). |
+| `clipmcp host [--port N] [--open]` | Run the host in the foreground (Ctrl+C stops it). `--port` fixes the UI port. |
 | `clipmcp ui` | Open the history in the browser; starts the host in the background if needed. |
 | `clipmcp status` / `clipmcp stop` | Show whether the host runs / stop it. |
 | `clipmcp autostart on\|off\|status` | Start the host at login (XDG autostart, Windows Run key, macOS LaunchAgent). |
@@ -100,6 +100,10 @@ Pin entries to keep them forever; delete what you do not need. New copies show u
 Shortcuts: <kbd>/</kbd> search · <kbd>↑</kbd>/<kbd>↓</kbd> select · <kbd>Enter</kbd> copy ·
 <kbd>P</kbd> pin · <kbd>Del</kbd> delete.
 
+Without a configured port the UI uses 47821, or any free port if that one is taken; `clipmcp ui`
+and `clipmcp status` always know the current address. A configured port (`--port`,
+`CLIPMCP_UI_PORT`, `uiPort`) is used strictly, so a bookmark stays valid.
+
 The UI binds to `::1` (if IPv6 is available) and `127.0.0.1` only, and rejects requests from
 other websites. Agents reach the host only through a Unix socket in the private data directory.
 
@@ -111,7 +115,7 @@ Optional `config.json` in the data directory:
 {
   "maxEntries": 500,          // unpinned entries kept; older ones are removed
   "maxEntryBytes": 10485760,  // size limit per entry (10 MiB)
-  "uiPort": 47821
+  "uiPort": 47821             // fixed UI port; omit it to let the host pick one (see below)
 }
 ```
 

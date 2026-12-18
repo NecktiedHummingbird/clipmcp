@@ -18,7 +18,7 @@ public static class HostCommand
     public static async Task<int> RunAsync(string[] args)
     {
         var config = AppConfig.Load();
-        if (!TryParseArguments(args, config.UiPort, out var port, out var openBrowser, out var detached))
+        if (!TryParseArguments(args, out var portArgument, out var openBrowser, out var detached))
         {
             return 2;
         }
@@ -45,12 +45,33 @@ public static class HostCommand
             return 0;
         }
 
+        // An explicitly configured port is used as is (and fails if taken); otherwise any free port will do.
+        var useIPv6 = LoopbackAddress.IsIPv6Usable();
+        var explicitPort = portArgument ?? config.UiPort;
+        if (explicitPort is { } fixedPort && !LoopbackAddress.IsPortFree(fixedPort, useIPv6))
+        {
+            Console.Error.WriteLine($"Port {fixedPort} is already in use. It is configured explicitly (--port, CLIPMCP_UI_PORT or uiPort);");
+            Console.Error.WriteLine("choose another one, or remove the setting to let the host pick a free port.");
+            return 1;
+        }
+
+        int port;
+        try
+        {
+            port = explicitPort ?? LoopbackAddress.FindFreePort(AppConfig.DefaultUiPort, useIPv6);
+        }
+        catch (IOException ex)
+        {
+            Console.Error.WriteLine($"Could not start the host: {ex.Message}");
+            return 1;
+        }
+
         var options = new HostOptions
         {
             DatabasePath = AppPaths.DatabasePath,
             SocketPath = AppPaths.SocketPath,
             Port = port,
-            UseIPv6 = LoopbackAddress.IsIPv6Usable(),
+            UseIPv6 = useIPv6,
             MaxEntries = config.MaxEntries,
             MaxEntryBytes = config.MaxEntryBytes,
         };
@@ -65,7 +86,7 @@ public static class HostCommand
         catch (IOException ex)
         {
             Console.Error.WriteLine($"Could not start the host: {ex.Message}");
-            Console.Error.WriteLine("If the port is taken, choose another one with --port or the uiPort setting.");
+            Console.Error.WriteLine("The port was taken just now; please try again.");
             return 1;
         }
 
@@ -93,9 +114,9 @@ public static class HostCommand
         return 0;
     }
 
-    private static bool TryParseArguments(string[] args, int defaultPort, out int port, out bool openBrowser, out bool detached)
+    private static bool TryParseArguments(string[] args, out int? port, out bool openBrowser, out bool detached)
     {
-        port = defaultPort;
+        port = null;
         openBrowser = false;
         detached = false;
 

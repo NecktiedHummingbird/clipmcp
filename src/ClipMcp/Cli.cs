@@ -11,7 +11,8 @@ public static class Cli
 
         Usage:
           clipmcp host [options]     Run the host: owns the clipboard, keeps the history, serves the UI.
-                --port <port>        UI port on the loopback interface (default from config, 47821).
+                --port <port>        Fixed UI port on the loopback interface. Default: 47821, or any
+                                     free port if that one is taken.
                 --open               Open the history UI in the browser.
           clipmcp ui                 Open the history UI (starts the host if it is not running).
           clipmcp status             Show whether the host is running.

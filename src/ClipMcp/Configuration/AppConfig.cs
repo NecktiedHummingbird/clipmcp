@@ -8,6 +8,7 @@ namespace ClipMcp.Configuration;
 /// </summary>
 public sealed record AppConfig
 {
+    /// <summary>Preferred UI port when none is configured; another free port is used if it is taken.</summary>
     public const int DefaultUiPort = 47821;
 
     /// <summary>Maximum number of unpinned history entries. Pinned entries are never pruned.</summary>
@@ -16,8 +17,11 @@ public sealed record AppConfig
     /// <summary>Maximum size of a single entry (text, HTML or image) in bytes.</summary>
     public long MaxEntryBytes { get; init; } = 10 * 1024 * 1024;
 
-    /// <summary>TCP port of the history UI (loopback only).</summary>
-    public int UiPort { get; init; } = DefaultUiPort;
+    /// <summary>
+    /// TCP port of the history UI (loopback only). Null: not configured, the host picks
+    /// <see cref="DefaultUiPort"/> or any free port. A configured port is used strictly.
+    /// </summary>
+    public int? UiPort { get; init; }
 
     public static AppConfig Load() => Load(AppPaths.ConfigPath, Environment.GetEnvironmentVariable);
 

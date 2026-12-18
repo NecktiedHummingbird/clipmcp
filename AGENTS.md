@@ -150,7 +150,7 @@ Code for child processes) or a random id per satellite process. Both can be over
 |---|---|---|
 | `maxEntries` (unpinned entries kept) | `CLIPMCP_MAX_ENTRIES` | 500 |
 | `maxEntryBytes` | `CLIPMCP_MAX_ENTRY_BYTES` | 10 MiB |
-| `uiPort` | `CLIPMCP_UI_PORT` | 47821 |
+| `uiPort` | `CLIPMCP_UI_PORT` | not set: 47821 preferred, any free port if taken (same port on `::1` and `127.0.0.1`). Set (also `--port`): used strictly, host refuses to start if taken. Clients get the current URL from the host (`InfoResponse.UiUrl`), never assume the port. |
 
 Data directory: `$XDG_DATA_HOME/clipmcp` or `~/.local/share/clipmcp` (Linux),
 `~/Library/Application Support/clipmcp` (macOS), `%LOCALAPPDATA%\clipmcp` (Windows);
