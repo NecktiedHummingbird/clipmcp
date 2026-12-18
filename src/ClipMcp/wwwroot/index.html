@@ -35,6 +35,8 @@
   .bulk { margin-left: auto; display: flex; gap: 6px; }
   .bulk .btn { padding: 6px 10px; }
 
+  #update { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 8px 14px; background: var(--selected); border-bottom: 1px solid var(--border); }
+  #update[hidden] { display: none; }
   main { flex: 1; display: grid; grid-template-columns: minmax(280px, 40%) 1fr; min-height: 0; }
   #list { overflow-y: auto; border-right: 1px solid var(--border); background: var(--panel); }
   .item { padding: 9px 14px; border-bottom: 1px solid var(--border); cursor: pointer; display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 8px; align-items: center; }
@@ -110,6 +112,10 @@
     <button class="btn" id="open-settings">⚙ <span data-i18n="settings"></span></button>
   </div>
 </header>
+<div id="update" role="status" hidden>
+  <span id="update-text"></span>
+  <button type="button" class="btn primary" id="update-reload" data-i18n="reload"></button>
+</div>
 <main id="main">
   <section id="list" data-i18n-aria-label="history"></section>
   <section id="detail" aria-live="polite"><div class="empty" data-i18n="selectEntry"></div></section>
@@ -166,7 +172,7 @@ const KIND_LABEL = { Text: "Txt", Html: "</>", Image: "Img" };
 const TEXTS = {
   en: {
     pageTitle: "clipmcp – clipboard history",
-    liveUpdates: "Live updates", hostVersion: "Version of the running host", liveLost: "Live updates interrupted, reconnecting…", search: "Search…  ( / )", history: "History",
+    liveUpdates: "Live updates", hostVersion: "Version of the running host", updated: "clipmcp was updated to version {version}. Reload the page to use it.", reload: "Reload", liveLost: "Live updates interrupted, reconnecting…", search: "Search…  ( / )", history: "History",
     allAgents: "All agents", allSessions: "All sessions", allKinds: "All kinds",
     kindText: "Text", kindHtml: "HTML", kindImage: "Image", pinnedOnly: "Pinned",
     deleteUnpinned: "Delete unpinned", deleteUnpinnedTitle: "Delete every entry that is not pinned",
@@ -202,7 +208,7 @@ const TEXTS = {
   },
   de: {
     pageTitle: "clipmcp – Zwischenablage-Verlauf",
-    liveUpdates: "Live-Aktualisierung", hostVersion: "Version des laufenden Hosts", liveLost: "Live-Aktualisierung unterbrochen, verbinde neu…", search: "Suchen…  ( / )", history: "Verlauf",
+    liveUpdates: "Live-Aktualisierung", hostVersion: "Version des laufenden Hosts", updated: "clipmcp wurde auf Version {version} aktualisiert. Lade die Seite neu, um sie zu nutzen.", reload: "Neu laden", liveLost: "Live-Aktualisierung unterbrochen, verbinde neu…", search: "Suchen…  ( / )", history: "Verlauf",
     allAgents: "Alle Agents", allSessions: "Alle Sessions", allKinds: "Alle Arten",
     kindText: "Text", kindHtml: "HTML", kindImage: "Bild", pinnedOnly: "Angepinnt",
     deleteUnpinned: "Ungepinnte löschen", deleteUnpinnedTitle: "Alle Einträge löschen, die nicht angepinnt sind",
@@ -634,9 +640,19 @@ async function refresh() {
   }
 }
 
+/** The host version this page was loaded with; the page itself (HTML, script) belongs to it. */
+let pageVersion = null;
+
 async function loadVersion() {
   try {
-    $("version").textContent = "v" + (await api("GET", "/info")).version;
+    const version = (await api("GET", "/info")).version;
+    pageVersion ??= version;
+    $("version").textContent = "v" + version;
+    // A host restarted with another version serves another page; this one may no longer fit its API.
+    if (version !== pageVersion) {
+      $("update-text").textContent = t("updated", { version });
+      $("update").hidden = false;
+    }
   } catch {
     // Not important enough for an error message; the next reconnect tries again.
   }
@@ -713,6 +729,8 @@ document.addEventListener("keydown", (event) => {
     deleteEntry(state.selected);
   }
 });
+
+$("update-reload").addEventListener("click", () => location.reload());
 
 // Keep relative times fresh.
 // Keeps "5 min ago" current. Only the texts change, so selection, focus and scrolling stay.
