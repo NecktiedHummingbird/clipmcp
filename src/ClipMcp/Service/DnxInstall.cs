@@ -26,10 +26,11 @@ public static class DnxInstall
     /// </summary>
     public static string? FindDotnet(string? path, bool windows, Func<string, bool> fileExists)
     {
-        var fileName = windows ? "dotnet.exe" : "dotnet";
+        // Separator from the parameter, not from Path: the result must not depend on the OS running the tests.
+        var suffix = windows ? @"\dotnet.exe" : "/dotnet";
         foreach (var directory in (path ?? string.Empty).Split(windows ? ';' : ':', StringSplitOptions.RemoveEmptyEntries))
         {
-            var candidate = Path.Join(directory.Trim('"'), fileName);
+            var candidate = directory.Trim('"').TrimEnd('/', '\\') + suffix;
             if (fileExists(candidate))
             {
                 return candidate;

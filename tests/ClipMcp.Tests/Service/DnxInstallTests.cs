@@ -26,7 +26,7 @@ public sealed class DnxInstallTests
     [Fact]
     public void Finds_dotnet_exe_on_a_windows_path()
     {
-        var existing = new HashSet<string> { @"C:\Program Files\dotnet" + Path.DirectorySeparatorChar + "dotnet.exe" };
+        var existing = new HashSet<string> { @"C:\Program Files\dotnet\dotnet.exe" };
 
         Assert.Equal(existing.Single(), DnxInstall.FindDotnet(@"C:\Windows;""C:\Program Files\dotnet""", windows: true, existing.Contains));
     }
