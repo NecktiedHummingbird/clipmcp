@@ -9,5 +9,6 @@
     <Authors>clipmcp contributors</Authors>
     <Product>clipmcp</Product>
     <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 </Project>

@@ -120,3 +120,7 @@ Native AOT has to be built on the target operating system.
 - Tray / menu bar icon (open history, recent entries, autostart, quit)
 - HTML with plain-text fallback on Wayland
 - Signed and notarized macOS binaries
+
+## License
+
+[MIT](LICENSE)
