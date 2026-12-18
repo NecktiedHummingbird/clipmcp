@@ -50,6 +50,7 @@ src/ClipMcp/
     Mac/                        NSStatusItem via ObjC runtime, MacMainThread (main-thread loop)
   wwwroot/index.html            The whole UI: one file, vanilla HTML/CSS/JS, embedded resource
 tests/ClipMcp.Tests/            xUnit v3, mirrors the src folders
+assets/icon.svg                 The icon as vector graphic; must match TrayIconArt.Shapes (tested)
 ```
 
 ## Build, test, run

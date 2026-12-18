@@ -2,7 +2,8 @@ namespace ClipMcp.Tray;
 
 /// <summary>
 /// The tray icon, drawn in code at any size: a clipboard with a sheet of paper and three lines.
-/// Every platform gets its pixels from here, so there are no icon files to keep in sync.
+/// Every platform gets its pixels from here, so no icon files are shipped.
+/// <c>assets/icon.svg</c> shows the same shapes as vector graphic (kept in sync by a test).
 /// </summary>
 public static class TrayIconArt
 {
@@ -25,17 +26,7 @@ public static class TrayIconArt
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(size, 1);
 
-        // Shapes in a unit square (0,0 = top left), painted in this order.
-        Shape[] shapes =
-        [
-            new(0.17, 0.11, 0.83, 0.95, 0.11, template ? Black : Board),
-            new(0.27, 0.24, 0.73, 0.85, 0.05, template ? Transparent : Paper),
-            new(0.35, 0.40, 0.65, 0.46, 0.02, template ? Black : Board),
-            new(0.35, 0.53, 0.65, 0.59, 0.02, template ? Black : Board),
-            new(0.35, 0.66, 0.56, 0.72, 0.02, template ? Black : Board),
-            new(0.35, 0.04, 0.65, 0.20, 0.05, template ? Black : Clip),
-        ];
-
+        var shapes = Shapes(template);
         var pixels = new byte[size * size * 4];
         const int samples = Supersampling * Supersampling;
         for (var y = 0; y < size; y++)
@@ -81,6 +72,17 @@ public static class TrayIconArt
         return pixels;
     }
 
+    /// <summary>The shapes in a unit square (0,0 = top left), painted in this order.</summary>
+    internal static Shape[] Shapes(bool template) =>
+    [
+        new(0.17, 0.11, 0.83, 0.95, 0.11, template ? Black : Board),
+        new(0.27, 0.24, 0.73, 0.85, 0.05, template ? Transparent : Paper),
+        new(0.35, 0.40, 0.65, 0.46, 0.02, template ? Black : Board),
+        new(0.35, 0.53, 0.65, 0.59, 0.02, template ? Black : Board),
+        new(0.35, 0.66, 0.56, 0.72, 0.02, template ? Black : Board),
+        new(0.35, 0.04, 0.65, 0.20, 0.05, template ? Black : Clip),
+    ];
+
     /// <summary>RGBA to ARGB with the bytes in network order, as StatusNotifierItem expects.</summary>
     public static byte[] ToArgbBigEndian(ReadOnlySpan<byte> rgba)
     {
@@ -111,10 +113,10 @@ public static class TrayIconArt
         return bgra;
     }
 
-    private readonly record struct Rgba(byte R, byte G, byte B, byte A);
+    internal readonly record struct Rgba(byte R, byte G, byte B, byte A);
 
     /// <summary>Rounded rectangle from (Left, Top) to (Right, Bottom) with corner radius.</summary>
-    private readonly record struct Shape(double Left, double Top, double Right, double Bottom, double Radius, Rgba Color)
+    internal readonly record struct Shape(double Left, double Top, double Right, double Bottom, double Radius, Rgba Color)
     {
         public bool Contains(double x, double y)
         {

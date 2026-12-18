@@ -1,3 +1,5 @@
+<img src="assets/icon.svg" alt="" width="64" align="right">
+
 # clipmcp
 
 **Clipboard for AI agents, with history.** An [MCP](https://modelcontextprotocol.io) server that lets
