@@ -228,10 +228,15 @@ override with `CLIPMCP_DATA_DIR`. Files: `history.db`, `config.json`, `host.sock
   triggers the release workflow (AOT builds for linux-x64, linux-arm64, win-x64, osx-arm64 and a
   GitHub release with SHA256SUMS; a `-suffix` makes it a pre-release). CI runs on pushes to `main`
   and on PRs.
-- WinGet: portable ZIP package. The Windows ZIP is **flat** (the manifest names `clipmcp.exe` by a
-  fixed path). The `winget` job (stable releases, needs variable `WINGET_PACKAGE_ID` and secret
-  `WINGET_TOKEN`) runs `wingetcreate update`; the first version is submitted by hand
-  (`packaging/winget/README.md`).
+- WinGet: package `NecktiedHummingbird.clipmcp` in microsoft/winget-pkgs, a portable ZIP with
+  `ArchiveBinariesDependOnPath: true` (the package folder goes on the PATH, so `e_sqlite3.dll` is
+  found). The Windows ZIP is **flat**: the manifest names `clipmcp.exe` by a fixed path. The
+  `winget` job of the release workflow runs `wingetcreate update` for stable releases and opens
+  the pull request. It needs the repository variable `WINGET_PACKAGE_ID` and the secret
+  `WINGET_TOKEN` (classic token with `public_repo`; fine-grained tokens cannot open pull requests
+  in repositories you are not a member of). When the token expires, only that job fails: create
+  a new one and `gh secret set WINGET_TOKEN`. By hand on Windows:
+  `wingetcreate update NecktiedHummingbird.clipmcp --version X.Y.Z --urls <zip url> --submit`.
 
 License: MIT (`LICENSE`); it is shipped inside every release archive.
 

@@ -139,8 +139,8 @@ jobs:
   winget:
     name: Submit to WinGet
     needs: [verify, release]
-    # Stable releases only. Set the repository variable WINGET_PACKAGE_ID once the first version
-    # is in microsoft/winget-pkgs (that one is submitted by hand, see packaging/winget/README.md).
+    # Stable releases only, and only with the repository variable WINGET_PACKAGE_ID set
+    # (see AGENTS.md, "Git and releases").
     if: needs.verify.outputs.prerelease == 'false' && vars.WINGET_PACKAGE_ID != ''
     runs-on: windows-latest
     steps:
