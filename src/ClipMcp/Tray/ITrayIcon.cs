@@ -47,5 +47,19 @@ public sealed class NullTrayIcon : ITrayIcon
 
 public static class TrayIconFactory
 {
-    public static ITrayIcon Create() => new NullTrayIcon();
+    /// <summary>The tray icon for this platform; none if <c>CLIPMCP_NO_TRAY=1</c> is set.</summary>
+    public static ITrayIcon Create()
+    {
+        if (Environment.GetEnvironmentVariable("CLIPMCP_NO_TRAY") == "1")
+        {
+            return new NullTrayIcon();
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            return new Linux.StatusNotifierTray();
+        }
+
+        return new NullTrayIcon();
+    }
 }
