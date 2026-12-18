@@ -1,1 +1,1 @@
-return 0;
+return await ClipMcp.Cli.RunAsync(args);
