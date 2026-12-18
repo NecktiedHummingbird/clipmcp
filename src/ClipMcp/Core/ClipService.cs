@@ -14,14 +14,17 @@ public sealed class ClipService(HistoryStore store, IClipboard clipboard, long m
 {
     public HistoryStore Store => store;
 
+    /// <summary>Size limit per entry; can be changed while running (settings).</summary>
+    public long MaxEntryBytes { get; set; } = maxEntryBytes;
+
     public async Task<ClipEntry> CopyAsync(CopyRequest request, CancellationToken cancellationToken = default)
     {
         var clip = await CreateClipAsync(request, cancellationToken);
 
-        if (clip.SizeBytes > maxEntryBytes)
+        if (clip.SizeBytes > MaxEntryBytes)
         {
             throw new InvalidCopyRequestException(
-                $"The content is {clip.SizeBytes:N0} bytes; the limit is {maxEntryBytes:N0} bytes.");
+                $"The content is {clip.SizeBytes:N0} bytes; the limit is {MaxEntryBytes:N0} bytes.");
         }
 
         await clipboard.SetAsync(new ClipboardPayload(clip.Text, clip.Html, clip.Png), cancellationToken);
@@ -133,10 +136,10 @@ public sealed class ClipService(HistoryStore store, IClipboard clipboard, long m
             throw new InvalidCopyRequestException($"Image file not found: {file.FullName}");
         }
 
-        if (file.Length > maxEntryBytes)
+        if (file.Length > MaxEntryBytes)
         {
             throw new InvalidCopyRequestException(
-                $"The image is {file.Length:N0} bytes; the limit is {maxEntryBytes:N0} bytes.");
+                $"The image is {file.Length:N0} bytes; the limit is {MaxEntryBytes:N0} bytes.");
         }
 
         return await File.ReadAllBytesAsync(file.FullName, cancellationToken);

@@ -29,6 +29,7 @@ public sealed class HostIntegrationTests : IAsyncLifetime
             Port = 0, // any free port
             UseIPv6 = false,
             MaxEntryBytes = 1000,
+            ConfigPath = Path.Combine(_dir, "config.json"),
         };
 
         HostApp.PrepareSocket(SocketPath);

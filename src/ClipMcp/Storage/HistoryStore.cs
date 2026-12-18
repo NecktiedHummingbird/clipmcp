@@ -15,13 +15,12 @@ public sealed class HistoryStore
     private const int PreviewLength = 200;
 
     private readonly string _connectionString;
-    private readonly int _maxEntries;
     private readonly TimeProvider _time;
 
     public HistoryStore(string databasePath, int maxEntries, TimeProvider? timeProvider = null)
     {
         DatabasePath = databasePath;
-        _maxEntries = maxEntries;
+        MaxEntries = maxEntries;
         _time = timeProvider ?? TimeProvider.System;
         _connectionString = new SqliteConnectionStringBuilder
         {
@@ -36,6 +35,16 @@ public sealed class HistoryStore
     }
 
     public string DatabasePath { get; }
+
+    /// <summary>Unpinned entries kept; can be changed while running (call <see cref="Prune()"/> after lowering it).</summary>
+    public int MaxEntries { get; set; }
+
+    /// <summary>Removes the oldest unpinned entries beyond <see cref="MaxEntries"/>.</summary>
+    public void Prune()
+    {
+        using var connection = Open();
+        Prune(connection);
+    }
 
     public ClipEntry Add(NewClip clip)
     {
@@ -349,7 +358,7 @@ public sealed class HistoryStore
             WHERE pinned = 0
               AND id NOT IN (SELECT id FROM entries WHERE pinned = 0 ORDER BY id DESC LIMIT $max);
             """;
-        command.Parameters.AddWithValue("$max", _maxEntries);
+        command.Parameters.AddWithValue("$max", MaxEntries);
         command.ExecuteNonQuery();
     }
 

@@ -25,10 +25,12 @@ public static class HostApp
         "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
         "img-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'";
 
-    public static WebApplication Build(HostOptions options, IClipboard clipboard)
+    public static WebApplication Build(HostOptions options, IClipboard clipboard, IAutostartSwitch? autostart = null)
     {
         var store = new HistoryStore(options.DatabasePath, options.MaxEntries);
         store.Compact();
+        var service = new ClipService(store, clipboard, options.MaxEntryBytes);
+        var settings = new SettingsService(options, service, autostart ?? new SystemAutostartSwitch(), Environment.GetEnvironmentVariable);
 
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
@@ -48,7 +50,8 @@ public static class HostApp
             .AddSingleton(options)
             .AddSingleton(store)
             .AddSingleton(clipboard)
-            .AddSingleton(new ClipService(store, clipboard, options.MaxEntryBytes))
+            .AddSingleton(service)
+            .AddSingleton(settings)
             .AddSingleton<ChangeNotifier>()
             .AddHostedService(services => services.GetRequiredService<ChangeNotifier>());
 

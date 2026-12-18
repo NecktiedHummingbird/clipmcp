@@ -14,3 +14,22 @@ public sealed record PinRequest(bool Pinned);
 public sealed record ErrorResponse(string Error);
 
 public sealed record DeleteAllResponse(int Deleted);
+
+/// <summary>The settings page: effective values plus what the page needs to explain them.</summary>
+/// <param name="UiPort">Configured port; null = automatic.</param>
+/// <param name="CurrentPort">The port the UI runs on right now.</param>
+/// <param name="Language">Configured language; null = automatic (browser / operating system).</param>
+/// <param name="SetByEnvironment">Settings fixed by an environment variable (read-only in the UI).</param>
+/// <param name="RestartRequired">A changed setting (the port) takes effect after restarting the host.</param>
+public sealed record SettingsResponse(
+    int MaxEntries,
+    long MaxEntryBytes,
+    int? UiPort,
+    int CurrentPort,
+    string? Language,
+    bool Autostart,
+    IReadOnlyList<string> SetByEnvironment,
+    string ConfigPath,
+    bool RestartRequired);
+
+public sealed record SettingsRequest(int MaxEntries, long MaxEntryBytes, int? UiPort, string? Language, bool Autostart);

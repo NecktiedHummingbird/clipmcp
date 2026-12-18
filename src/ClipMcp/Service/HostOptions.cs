@@ -10,5 +10,8 @@ public sealed record HostOptions
     public int MaxEntries { get; init; } = 500;
     public long MaxEntryBytes { get; init; } = 10 * 1024 * 1024;
 
+    /// <summary>The config file the settings page edits.</summary>
+    public string ConfigPath { get; init; } = Configuration.AppPaths.ConfigPath;
+
     public Uri UiUrl => Ui.LoopbackAddress.GetBrowserUrl(UseIPv6, Port);
 }

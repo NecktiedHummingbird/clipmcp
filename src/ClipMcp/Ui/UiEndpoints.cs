@@ -82,6 +82,21 @@ public static class UiEndpoints
         api.MapDelete("/entries", (ClipService service, bool? unpinnedOnly) =>
             new DeleteAllResponse(service.Store.DeleteAll(keepPinned: unpinnedOnly ?? false)));
 
+        api.MapGet("/settings", (Service.SettingsService settings) => settings.Get());
+
+        api.MapPut("/settings", Results<Ok<SettingsResponse>, JsonHttpResult<ErrorResponse>> (
+            Service.SettingsService settings, SettingsRequest request) =>
+        {
+            try
+            {
+                return TypedResults.Ok(settings.Update(request));
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+            {
+                return TypedResults.Json(new ErrorResponse(ex.Message), AppJsonContext.Default.ErrorResponse, statusCode: StatusCodes.Status400BadRequest);
+            }
+        });
+
         // Server-sent events: one "changed" event whenever the history changes in any process.
         api.MapGet("/events", (ChangeNotifier notifier, HttpContext context, IHostApplicationLifetime lifetime) =>
         {
