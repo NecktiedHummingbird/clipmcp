@@ -105,6 +105,16 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+      # The NuGet tool package of this platform (Native AOT, so it is built here as well).
+      - name: Pack NuGet tool package
+        run: dotnet pack src/ClipMcp -c Release -r ${{ matrix.rid }} -o nupkg -p:Version=${{ env.VERSION }} -warnaserror
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: nupkg-${{ matrix.rid }}
+          path: nupkg/*.nupkg
+          if-no-files-found: error
+
   release:
     name: GitHub release
     needs: [verify, publish]
@@ -115,6 +125,7 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           path: dist
+          pattern: clipmcp-*
           merge-multiple: true
 
       - name: Checksums
@@ -135,6 +146,48 @@ jobs:
             --generate-notes \
             --verify-tag \
             "${flags[@]}"
+
+  nuget:
+    name: Publish to NuGet
+    needs: [verify, release]
+    # Runs once the repository variable NUGET_USER (the nuget.org user name) is set. Publishing
+    # uses Trusted Publishing: no stored key, a short-lived one for this run (policy on nuget.org).
+    if: vars.NUGET_USER != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      # The package dnx installs first; it only names the platform packages.
+      - name: Pack the main package
+        run: dotnet pack src/ClipMcp -c Release -o nupkg -p:Version=${{ env.VERSION }} -p:RuntimeIdentifiers='"linux-x64;linux-arm64;win-x64;osx-arm64"' -warnaserror
+
+      - uses: actions/download-artifact@v5
+        with:
+          path: nupkg/platforms
+          pattern: nupkg-*
+          merge-multiple: true
+
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      # Platform packages first, so the main package never points to missing ones.
+      - name: Push
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          ls -la nupkg nupkg/platforms
+          dotnet nuget push "nupkg/platforms/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push "nupkg/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   winget:
     name: Submit to WinGet
