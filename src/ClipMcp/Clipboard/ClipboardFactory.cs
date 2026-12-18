@@ -10,6 +10,11 @@ public static class ClipboardFactory
             return new WindowsClipboard();
         }
 
+        if (OperatingSystem.IsMacOS())
+        {
+            return new MacClipboard();
+        }
+
         if (OperatingSystem.IsLinux())
         {
             return new WaylandClipboard();
