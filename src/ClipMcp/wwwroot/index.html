@@ -37,8 +37,14 @@
 
   #update { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 8px 14px; background: var(--selected); border-bottom: 1px solid var(--border); }
   #update[hidden] { display: none; }
-  main { flex: 1; display: grid; grid-template-columns: minmax(280px, 40%) 1fr; min-height: 0; }
-  #list { overflow-y: auto; border-right: 1px solid var(--border); background: var(--panel); }
+  main { flex: 1; display: grid; grid-template-columns: minmax(240px, var(--list-width, 40%)) 1px minmax(320px, 1fr); min-height: 0; }
+  #list { overflow-y: auto; background: var(--panel); }
+  /* 1px line, but a 9px wide grip; while dragging, iframes must not swallow the mouse. */
+  #splitter { position: relative; background: var(--border); cursor: col-resize; touch-action: none; }
+  #splitter::after { content: ""; position: absolute; inset: 0 -4px; z-index: 1; }
+  #splitter:hover, #splitter:focus-visible, main.resizing #splitter { background: var(--accent); outline: none; }
+  main.resizing { cursor: col-resize; user-select: none; }
+  main.resizing iframe { pointer-events: none; }
   .item { padding: 9px 14px; border-bottom: 1px solid var(--border); cursor: pointer; display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 8px; align-items: center; }
   .item:hover { background: var(--hover); }
   .item.selected { background: var(--selected); }
@@ -90,7 +96,7 @@
   .config-path { color: var(--muted); font-size: 12px; word-break: break-all; }
 
   .back { display: none; }
-  @media (max-width: 720px) { .back { display: inline-block; } main { grid-template-columns: 1fr; } #detail { display: none; } main.show-detail #list { display: none; } main.show-detail #detail { display: block; } }
+  @media (max-width: 720px) { .back { display: inline-block; } main { grid-template-columns: 1fr; } #splitter { display: none; } #detail { display: none; } main.show-detail #list { display: none; } main.show-detail #detail { display: block; } }
 </style>
 </head>
 <body>
@@ -118,6 +124,7 @@
 </div>
 <main id="main">
   <section id="list" data-i18n-aria-label="history"></section>
+  <div id="splitter" role="separator" aria-orientation="vertical" aria-controls="list" tabindex="0" data-i18n-title="resizeSplit" data-i18n-aria-label="resizeSplit"></div>
   <section id="detail" aria-live="polite"><div class="empty" data-i18n="selectEntry"></div></section>
 </main>
 <div id="toast" role="status"></div>
@@ -172,7 +179,7 @@ const KIND_LABEL = { Text: "Txt", Html: "</>", Image: "Img" };
 const TEXTS = {
   en: {
     pageTitle: "clipmcp – clipboard history",
-    liveUpdates: "Live updates", hostVersion: "Version of the running host", updated: "clipmcp was updated to version {version}. Reload the page to use it.", reload: "Reload", liveLost: "Live updates interrupted, reconnecting…", search: "Search…  ( / )", history: "History",
+    liveUpdates: "Live updates", hostVersion: "Version of the running host", resizeSplit: "Drag to resize (arrow keys work too), double-click to reset", updated: "clipmcp was updated to version {version}. Reload the page to use it.", reload: "Reload", liveLost: "Live updates interrupted, reconnecting…", search: "Search…  ( / )", history: "History",
     allAgents: "All agents", allSessions: "All sessions", allKinds: "All kinds",
     kindText: "Text", kindHtml: "HTML", kindImage: "Image", pinnedOnly: "Pinned",
     deleteUnpinned: "Delete unpinned", deleteUnpinnedTitle: "Delete every entry that is not pinned",
@@ -208,7 +215,7 @@ const TEXTS = {
   },
   de: {
     pageTitle: "clipmcp – Zwischenablage-Verlauf",
-    liveUpdates: "Live-Aktualisierung", hostVersion: "Version des laufenden Hosts", updated: "clipmcp wurde auf Version {version} aktualisiert. Lade die Seite neu, um sie zu nutzen.", reload: "Neu laden", liveLost: "Live-Aktualisierung unterbrochen, verbinde neu…", search: "Suchen…  ( / )", history: "Verlauf",
+    liveUpdates: "Live-Aktualisierung", hostVersion: "Version des laufenden Hosts", resizeSplit: "Ziehen ändert die Breite (auch mit Pfeiltasten), Doppelklick setzt sie zurück", updated: "clipmcp wurde auf Version {version} aktualisiert. Lade die Seite neu, um sie zu nutzen.", reload: "Neu laden", liveLost: "Live-Aktualisierung unterbrochen, verbinde neu…", search: "Suchen…  ( / )", history: "Verlauf",
     allAgents: "Alle Agents", allSessions: "Alle Sessions", allKinds: "Alle Arten",
     kindText: "Text", kindHtml: "HTML", kindImage: "Bild", pinnedOnly: "Angepinnt",
     deleteUnpinned: "Ungepinnte löschen", deleteUnpinnedTitle: "Alle Einträge löschen, die nicht angepinnt sind",
@@ -731,6 +738,59 @@ document.addEventListener("keydown", (event) => {
 });
 
 $("update-reload").addEventListener("click", () => location.reload());
+
+// ---------- split between list and detail ----------
+
+// Stored as share of the width, so the split keeps its proportions when the window is resized.
+const SPLIT_KEY = "clipmcp.listWidth";
+const SPLIT_DEFAULT = 0.4;
+let splitRatio = SPLIT_DEFAULT;
+
+function setSplit(ratio, save) {
+  const width = $("main").clientWidth;
+  // The same limits as the CSS (list at least 240px, detail at least 320px), as a share of the width.
+  const min = width ? 240 / width : 0.2, max = width ? 1 - 320 / width : 0.7;
+  ratio = Math.min(Math.max(ratio, min), Math.max(min, max));
+  splitRatio = ratio;
+  $("main").style.setProperty("--list-width", (ratio * 100).toFixed(2) + "%");
+  $("splitter").setAttribute("aria-valuenow", Math.round(ratio * 100));
+  if (save) localStorage.setItem(SPLIT_KEY, String(ratio));
+}
+
+function storedSplit() {
+  const stored = Number(localStorage.getItem(SPLIT_KEY));
+  return stored > 0 && stored < 1 ? stored : SPLIT_DEFAULT;
+}
+
+$("splitter").addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  const splitter = $("splitter");
+  splitter.setPointerCapture(event.pointerId);
+  $("main").classList.add("resizing");
+  const move = (e) => {
+    const box = $("main").getBoundingClientRect();
+    setSplit((e.clientX - box.left) / box.width, false);
+  };
+  const end = () => {
+    splitter.removeEventListener("pointermove", move);
+    splitter.removeEventListener("pointerup", end);
+    splitter.removeEventListener("pointercancel", end);
+    $("main").classList.remove("resizing");
+    localStorage.setItem(SPLIT_KEY, String(splitRatio));
+  };
+  splitter.addEventListener("pointermove", move);
+  splitter.addEventListener("pointerup", end);
+  splitter.addEventListener("pointercancel", end);
+});
+$("splitter").addEventListener("dblclick", () => setSplit(SPLIT_DEFAULT, true));
+$("splitter").addEventListener("keydown", (event) => {
+  const step = { ArrowLeft: -0.02, ArrowRight: 0.02 }[event.key];
+  if (step) {
+    event.preventDefault();
+    setSplit(splitRatio + step, true);
+  }
+});
+setSplit(storedSplit(), false);
 
 // Keep relative times fresh.
 // Keeps "5 min ago" current. Only the texts change, so selection, focus and scrolling stay.
