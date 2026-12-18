@@ -36,6 +36,30 @@ public static class ControlCommands
         }
     }
 
+    /// <summary><c>clipmcp autostart on|off|status</c></summary>
+    public static int Autostart(string[] args)
+    {
+        switch (args.FirstOrDefault())
+        {
+            case "on":
+                Service.Autostart.Enable();
+                Console.WriteLine($"Autostart enabled: {Service.Autostart.Location()}");
+                return 0;
+            case "off":
+                Service.Autostart.Disable();
+                Console.WriteLine("Autostart disabled.");
+                return 0;
+            case "status" or null:
+                Console.WriteLine(Service.Autostart.IsEnabled()
+                    ? $"Autostart is enabled: {Service.Autostart.Location()}"
+                    : "Autostart is disabled.");
+                return 0;
+            default:
+                Console.Error.WriteLine("Usage: clipmcp autostart on|off|status");
+                return 2;
+        }
+    }
+
     public static async Task<int> StatusAsync()
     {
         using var client = new HostClient(AppPaths.SocketPath);

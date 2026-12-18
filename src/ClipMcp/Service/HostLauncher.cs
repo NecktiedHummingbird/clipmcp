@@ -19,8 +19,8 @@ public static partial class HostLauncher
             return running;
         }
 
-        var executable = Environment.ProcessPath ?? throw new InvalidOperationException("Cannot determine the clipmcp executable.");
-        var startInfo = new ProcessStartInfo(executable)
+        var (fileName, arguments) = SelfCommand.Create("host", DetachedFlag);
+        var startInfo = new ProcessStartInfo(fileName)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -29,8 +29,10 @@ public static partial class HostLauncher
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        startInfo.ArgumentList.Add("host");
-        startInfo.ArgumentList.Add(DetachedFlag);
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
 
         using (Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start the clipmcp host."))
         {
@@ -57,7 +59,11 @@ public static partial class HostLauncher
     /// </summary>
     public static void DetachCurrentProcess(string logPath)
     {
-        if (!OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows())
+        {
+            FreeConsole(); // started by autostart: do not keep a console window open
+        }
+        else
         {
             setsid();
         }
@@ -69,4 +75,8 @@ public static partial class HostLauncher
 
     [LibraryImport("libc", SetLastError = true)]
     private static partial int setsid();
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool FreeConsole();
 }

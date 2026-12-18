@@ -16,6 +16,7 @@ public static class Cli
           clipmcp ui                 Open the history UI (starts the host if it is not running).
           clipmcp status             Show whether the host is running.
           clipmcp stop               Stop the host.
+          clipmcp autostart on|off   Start the host when you log in (or not); "status" shows the setting.
           clipmcp serve              MCP server on stdin/stdout, started by the agent. Needs the host.
           clipmcp --version          Print the version.
 
@@ -43,6 +44,9 @@ public static class Cli
 
             case "stop":
                 return await ControlCommands.StopAsync();
+
+            case "autostart":
+                return ControlCommands.Autostart(rest);
 
             case "--version" or "-v" or "version":
                 Console.WriteLine(AppInfo.Version);
