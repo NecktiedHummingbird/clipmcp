@@ -36,6 +36,19 @@ plus a lightweight browser UI to search the history and copy any entry again.
 
 ## Install
 
+**With dnx (all platforms, needs the .NET SDK 10 or later):** nothing to install. `dnx` downloads
+clipmcp from [NuGet](https://www.nuget.org/packages/NecktiedHummingbird.clipmcp) on first use and
+runs the newest release; the package contains the same Native AOT builds as the archives. Register
+it with your agent as shown [below](#use-with-an-agent), and turn on the autostart once:
+
+```sh
+dnx NecktiedHummingbird.clipmcp --yes -- autostart on
+dnx NecktiedHummingbird.clipmcp --yes -- ui      # starts the host now and opens the history
+```
+
+The login entry runs `dnx` too, so it always starts the newest release. Some Linux SDK packages
+(e.g. Arch) do not ship the `dnx` shortcut; use `dotnet dnx` instead.
+
 **Windows (WinGet):**
 
 ```powershell
@@ -69,7 +82,11 @@ package on GNOME.
 Register `clipmcp serve` as an MCP server (stdio). For Claude Code:
 
 ```sh
-claude mcp add --scope user clipmcp -- /path/to/clipmcp serve
+# installed with WinGet or from an archive
+claude mcp add --scope user clipmcp -- /path/to/clipmcp serve     # WinGet: just `clipmcp serve`
+
+# with dnx
+claude mcp add --scope user clipmcp -- dnx NecktiedHummingbird.clipmcp --yes -- serve
 ```
 
 Other MCP clients use the usual JSON configuration:
@@ -81,6 +98,20 @@ Other MCP clients use the usual JSON configuration:
   }
 }
 ```
+
+With dnx, the command is `dnx` and the package goes first:
+
+```json
+{
+  "mcpServers": {
+    "clipmcp": { "command": "dnx", "args": ["NecktiedHummingbird.clipmcp", "--yes", "--", "serve"] }
+  }
+}
+```
+
+`--yes` lets dnx download without asking (an MCP client cannot answer). To stay on one release,
+write `NecktiedHummingbird.clipmcp@0.3.0`. After an update, restart the host (`clipmcp stop`, or
+Quit in the tray) so the host runs the new release as well.
 
 Then just ask: *"Copy the command to my clipboard"*, *"Put that table on the clipboard as HTML
 so I can paste it into an e-mail"*, *"Copy the screenshot.png"*.

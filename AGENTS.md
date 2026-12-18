@@ -228,6 +228,15 @@ override with `CLIPMCP_DATA_DIR`. Files: `history.db`, `config.json`, `host.sock
   triggers the release workflow (AOT builds for linux-x64, linux-arm64, win-x64, osx-arm64 and a
   GitHub release with SHA256SUMS; a `-suffix` makes it a pre-release). CI runs on pushes to `main`
   and on PRs.
+- NuGet (`dnx NecktiedHummingbird.clipmcp`): .NET tool of package type `DotnetTool;McpServer`.
+  `dotnet pack -r <rid>` builds the Native AOT package of one platform (on that OS, in the release
+  matrix); `dotnet pack` without `-r` the main package that only names them (needs
+  `-p:RuntimeIdentifiers=...` for restore). `.mcp/server.json` gets the version at pack time;
+  nuget.org shows `docs/nuget/README.md` (no relative images there). Debug symbols are left out
+  of packages. Run from the package cache, the version is part of the path, so `Autostart` writes
+  `<dotnet> dnx NecktiedHummingbird.clipmcp --yes -- host --detached` instead (`DnxInstall`).
+  The `nuget` release job pushes with Trusted Publishing (`NuGet/login`, variable `NUGET_USER`),
+  platform packages first.
 - WinGet: package `NecktiedHummingbird.clipmcp` in microsoft/winget-pkgs, a portable ZIP with
   `ArchiveBinariesDependOnPath: true` (the package folder goes on the PATH, so `e_sqlite3.dll` is
   found). The Windows ZIP is **flat**: the manifest names `clipmcp.exe` by a fixed path. The
