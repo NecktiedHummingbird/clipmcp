@@ -15,7 +15,8 @@ public static class McpServerCommand
     private const string Instructions = """
         clipmcp puts content on the user's system clipboard and keeps a searchable history.
         Use copy_to_clipboard whenever the user asks you to copy something (code, a command, an answer,
-        a formatted text or an image) so they can paste it elsewhere. Always give a meaningful title.
+        a formatted text or an image) so they can paste it elsewhere. Always give a meaningful title,
+        and on the first copy of a session a short sessionName describing the session's topic.
         The clipboard is managed by a background service (the clipmcp host). If a tool reports that it
         is not running, ask the user before calling start_host.
         """;

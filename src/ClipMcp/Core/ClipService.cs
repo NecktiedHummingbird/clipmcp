@@ -72,6 +72,7 @@ public sealed class ClipService(HistoryStore store, IClipboard clipboard, long m
             Kind = ClipKind.Text,
             Agent = request.Agent,
             Session = request.Session,
+            SessionName = request.SessionName,
             WorkingDirectory = request.WorkingDirectory,
         };
 

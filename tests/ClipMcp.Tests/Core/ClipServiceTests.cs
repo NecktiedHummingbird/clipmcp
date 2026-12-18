@@ -28,12 +28,12 @@ public sealed class ClipServiceTests : IDisposable
     [Fact]
     public async Task Copies_text_and_records_metadata()
     {
-        var entry = await _service.CopyAsync(new CopyRequest { Text = "hello\nworld", Agent = "a", Session = "s" }, _ct);
+        var entry = await _service.CopyAsync(new CopyRequest { Text = "hello\nworld", Agent = "a", Session = "s", SessionName = "Topic" }, _ct);
 
         Assert.Equal("hello\nworld", Assert.Single(_clipboard.Calls).Text);
         Assert.Equal(ClipKind.Text, entry.Kind);
         Assert.Equal("hello", entry.Title);
-        Assert.Equal(("a", "s"), (entry.Agent, entry.Session));
+        Assert.Equal(("a", "s", "Topic"), (entry.Agent, entry.Session, entry.SessionName));
     }
 
     [Fact]

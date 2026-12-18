@@ -10,6 +10,9 @@ public sealed record CopyRequest
     public string? Title { get; init; }
     public string? Agent { get; init; }
     public string? Session { get; init; }
+
+    /// <summary>Readable name of the session given by the agent (kept for later copies).</summary>
+    public string? SessionName { get; init; }
     public string? WorkingDirectory { get; init; }
 }
 

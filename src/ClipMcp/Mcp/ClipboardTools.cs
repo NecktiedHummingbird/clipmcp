@@ -23,6 +23,8 @@ public sealed class ClipboardTools(HostClient host, SessionContext sessionContex
         clipboard history. Provide exactly one kind of content: 'text'; or 'html' (optionally with 'text'
         as plain-text fallback); or a PNG image via 'imagePath' (preferred, saves tokens) or 'imageBase64'.
         Give a short, descriptive 'title' so the user can find the entry in the history later.
+        On the first copy of a session, also give 'sessionName': a few words naming what the session
+        is about (e.g. "clipmcp tray icon"); it is kept for the session, so later calls can omit it.
         """)]
     public async Task<CopyResult> CopyToClipboard(
         McpServer server,
@@ -33,6 +35,7 @@ public sealed class ClipboardTools(HostClient host, SessionContext sessionContex
         [Description("Short title for the history (max. 60 characters). Generated from the content if omitted.")] string? title = null,
         [Description("Overrides the agent name shown in the history. Normally detected automatically.")] string? agent = null,
         [Description("Overrides the session shown in the history. Normally detected automatically.")] string? session = null,
+        [Description("Readable name of the current session (a few words about its topic, max. 60 characters). Kept for later copies; give it again only to change it.")] string? sessionName = null,
         CancellationToken cancellationToken = default)
     {
         var request = new CopyRequest
@@ -45,6 +48,7 @@ public sealed class ClipboardTools(HostClient host, SessionContext sessionContex
             Title = title,
             Agent = string.IsNullOrWhiteSpace(agent) ? SessionContext.GetAgent(server) : agent,
             Session = string.IsNullOrWhiteSpace(session) ? sessionContext.SessionId : session,
+            SessionName = string.IsNullOrWhiteSpace(sessionName) ? null : sessionName,
             WorkingDirectory = sessionContext.WorkingDirectory,
         };
 
@@ -54,9 +58,9 @@ public sealed class ClipboardTools(HostClient host, SessionContext sessionContex
     }
 
     [McpServerTool(Name = "list_history", Title = "List clipboard history", ReadOnly = true, OpenWorld = false)]
-    [Description("Lists recent clipboard history entries (newest first) with id, title, kind, time, agent, session and a short preview.")]
+    [Description("Lists recent clipboard history entries (newest first) with id, title, kind, time, agent, session (id and name) and a short preview.")]
     public async Task<HistoryResult> ListHistory(
-        [Description("Full-text search over title and content (word prefixes).")] string? query = null,
+        [Description("Full-text search over title and content (word prefixes), also matches session names.")] string? query = null,
         [Description("Maximum number of entries (1-100).")] int limit = 20,
         [Description("Only entries copied in the current agent session.")] bool currentSessionOnly = false,
         [Description("Only entries of this agent.")] string? agent = null,
