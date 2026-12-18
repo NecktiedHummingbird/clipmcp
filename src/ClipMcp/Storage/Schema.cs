@@ -1,0 +1,55 @@
+namespace ClipMcp.Storage;
+
+/// <summary>SQL schema of the history database. Bump <see cref="Version"/> and add a migration when changing it.</summary>
+internal static class Schema
+{
+    public const int Version = 1;
+
+    public const string CreateV1 = """
+        CREATE TABLE IF NOT EXISTS entries (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT, -- AUTOINCREMENT: ids are never reused
+            title         TEXT    NOT NULL,
+            kind          INTEGER NOT NULL,                  -- ClipKind
+            text          TEXT,
+            html          TEXT,
+            image_width   INTEGER,
+            image_height  INTEGER,
+            size_bytes    INTEGER NOT NULL,
+            agent         TEXT,
+            session       TEXT,
+            cwd           TEXT,
+            created_at    INTEGER NOT NULL,                  -- unix milliseconds
+            last_used_at  INTEGER,
+            pinned        INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE INDEX IF NOT EXISTS ix_entries_agent   ON entries(agent);
+        CREATE INDEX IF NOT EXISTS ix_entries_session ON entries(session);
+
+        -- Image bytes live in their own table so listing entries never touches them.
+        CREATE TABLE IF NOT EXISTS blobs (
+            entry_id  INTEGER PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
+            data      BLOB NOT NULL
+        );
+
+        -- Full-text index over title and content, kept in sync by triggers.
+        CREATE VIRTUAL TABLE IF NOT EXISTS entries_fts USING fts5(
+            title, text, html,
+            content = 'entries', content_rowid = 'id',
+            tokenize = 'unicode61 remove_diacritics 2'
+        );
+
+        CREATE TRIGGER IF NOT EXISTS entries_ai AFTER INSERT ON entries BEGIN
+            INSERT INTO entries_fts(rowid, title, text, html) VALUES (new.id, new.title, new.text, new.html);
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS entries_ad AFTER DELETE ON entries BEGIN
+            INSERT INTO entries_fts(entries_fts, rowid, title, text, html) VALUES ('delete', old.id, old.title, old.text, old.html);
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS entries_au AFTER UPDATE OF title, text, html ON entries BEGIN
+            INSERT INTO entries_fts(entries_fts, rowid, title, text, html) VALUES ('delete', old.id, old.title, old.text, old.html);
+            INSERT INTO entries_fts(rowid, title, text, html) VALUES (new.id, new.title, new.text, new.html);
+        END;
+        """;
+}

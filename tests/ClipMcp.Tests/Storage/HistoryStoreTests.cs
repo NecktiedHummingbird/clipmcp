@@ -1,0 +1,219 @@
+using ClipMcp.Model;
+using ClipMcp.Storage;
+using Microsoft.Data.Sqlite;
+
+namespace ClipMcp.Tests.Storage;
+
+public sealed class HistoryStoreTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("clipmcp-test-").FullName;
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(_dir, recursive: true);
+    }
+
+    private HistoryStore CreateStore(int maxEntries = 100) =>
+        new(Path.Combine(_dir, "history.db"), maxEntries);
+
+    private static NewClip Text(string text, string? title = null, string? agent = null, string? session = null) => new()
+    {
+        Title = title ?? text,
+        Kind = ClipKind.Text,
+        Text = text,
+        Agent = agent,
+        Session = session,
+    };
+
+    [Fact]
+    public void Add_and_get_round_trips_all_fields()
+    {
+        var store = CreateStore();
+
+        var added = store.Add(new NewClip
+        {
+            Title = "Snippet",
+            Kind = ClipKind.Html,
+            Html = "<b>hi</b>",
+            Text = "hi",
+            Agent = "claude-code",
+            Session = "s1",
+            WorkingDirectory = "/tmp/project",
+        });
+
+        var loaded = store.Get(added.Id);
+        Assert.NotNull(loaded);
+        Assert.Equal("Snippet", loaded.Title);
+        Assert.Equal(ClipKind.Html, loaded.Kind);
+        Assert.Equal("<b>hi</b>", loaded.Html);
+        Assert.Equal("hi", loaded.Text);
+        Assert.Equal("claude-code", loaded.Agent);
+        Assert.Equal("s1", loaded.Session);
+        Assert.Equal("/tmp/project", loaded.WorkingDirectory);
+        Assert.Equal(11, loaded.SizeBytes);
+        Assert.False(loaded.Pinned);
+    }
+
+    [Fact]
+    public void Images_are_stored_separately()
+    {
+        var store = CreateStore();
+        byte[] png = [1, 2, 3, 4];
+
+        var added = store.Add(new NewClip { Title = "img", Kind = ClipKind.Image, Png = png, ImageWidth = 2, ImageHeight = 1 });
+
+        Assert.Equal(png, store.GetImage(added.Id));
+        Assert.Equal(2, store.Get(added.Id)!.ImageWidth);
+        Assert.Null(store.GetImage(added.Id + 1));
+    }
+
+    [Fact]
+    public void List_returns_newest_first_and_supports_paging()
+    {
+        var store = CreateStore();
+        var ids = Enumerable.Range(1, 5).Select(i => store.Add(Text($"entry {i}")).Id).ToList();
+
+        var firstPage = store.List(new HistoryQuery { Limit = 2 });
+        Assert.Equal([ids[4], ids[3]], firstPage.Select(e => e.Id));
+
+        var secondPage = store.List(new HistoryQuery { Limit = 2, BeforeId = firstPage[^1].Id });
+        Assert.Equal([ids[2], ids[1]], secondPage.Select(e => e.Id));
+    }
+
+    [Fact]
+    public void Search_matches_word_prefixes_in_title_and_content()
+    {
+        var store = CreateStore();
+        store.Add(Text("SELECT * FROM customers", title: "Query"));
+        store.Add(Text("dotnet publish -c Release", title: "Build command"));
+
+        Assert.Equal("Query", Assert.Single(store.List(new HistoryQuery { Search = "custom" })).Title);
+        Assert.Equal("Build command", Assert.Single(store.List(new HistoryQuery { Search = "build rel" })).Title);
+        Assert.Empty(store.List(new HistoryQuery { Search = "nothing" }));
+    }
+
+    [Fact]
+    public void Search_with_special_characters_does_not_break_the_query()
+    {
+        var store = CreateStore();
+        store.Add(Text("say \"hello\" (world) AND NOT -x"));
+
+        var result = store.List(new HistoryQuery { Search = "\"hello\" (world) NOT -x*" });
+
+        Assert.Single(result);
+    }
+
+    [Fact]
+    public void List_filters_by_agent_and_session()
+    {
+        var store = CreateStore();
+        store.Add(Text("a", agent: "claude-code", session: "s1"));
+        store.Add(Text("b", agent: "claude-code", session: "s2"));
+        store.Add(Text("c", agent: "other", session: "s1"));
+
+        Assert.Equal(2, store.List(new HistoryQuery { Agent = "claude-code" }).Count);
+        Assert.Equal("a", Assert.Single(store.List(new HistoryQuery { Agent = "claude-code", Session = "s1" })).Title);
+
+        var (agents, sessions) = store.GetFacets();
+        Assert.Equal(["other", "claude-code"], agents);
+        Assert.Equal(["s1", "s2"], sessions);
+    }
+
+    [Fact]
+    public void Pruning_keeps_the_newest_unpinned_entries_and_all_pinned_ones()
+    {
+        var store = CreateStore(maxEntries: 3);
+        var pinned = store.Add(Text("pinned"));
+        store.SetPinned(pinned.Id, true);
+        var oldest = store.Add(Text("oldest"));
+
+        for (var i = 0; i < 3; i++)
+        {
+            store.Add(Text($"new {i}"));
+        }
+
+        Assert.NotNull(store.Get(pinned.Id));
+        Assert.Null(store.Get(oldest.Id));
+        Assert.Equal(4, store.List(new HistoryQuery()).Count);
+    }
+
+    [Fact]
+    public void Deleting_an_image_entry_removes_its_blob()
+    {
+        var store = CreateStore();
+        var added = store.Add(new NewClip { Title = "img", Kind = ClipKind.Image, Png = [9] });
+
+        Assert.True(store.Delete(added.Id));
+
+        Assert.Null(store.Get(added.Id));
+        Assert.Null(store.GetImage(added.Id));
+        Assert.False(store.Delete(added.Id));
+    }
+
+    [Fact]
+    public void Deleted_entries_are_no_longer_found_by_search()
+    {
+        var store = CreateStore();
+        var added = store.Add(Text("unique-word"));
+        store.Delete(added.Id);
+
+        Assert.Empty(store.List(new HistoryQuery { Search = "unique" }));
+    }
+
+    [Fact]
+    public void MarkUsed_sets_last_used_timestamp()
+    {
+        var store = CreateStore();
+        var added = store.Add(Text("x"));
+
+        Assert.True(store.MarkUsed(added.Id));
+
+        Assert.NotNull(store.Get(added.Id)!.LastUsedAt);
+    }
+
+    [Fact]
+    public void Change_monitor_sees_writes_from_other_store_instances()
+    {
+        var store = CreateStore();
+        using var monitor = store.CreateChangeMonitor();
+        Assert.False(monitor.HasChanged());
+
+        // A second instance simulates another process (separate connections).
+        CreateStore().Add(Text("from elsewhere"));
+
+        Assert.True(monitor.HasChanged());
+        Assert.False(monitor.HasChanged());
+    }
+
+    [Fact]
+    public async Task Parallel_writers_do_not_fail()
+    {
+        var stores = Enumerable.Range(0, 4).Select(_ => CreateStore(maxEntries: 1000)).ToArray();
+
+        await Task.WhenAll(stores.Select((store, s) => Task.Run(() =>
+        {
+            for (var i = 0; i < 25; i++)
+            {
+                store.Add(Text($"writer {s} entry {i}"));
+            }
+        }, TestContext.Current.CancellationToken)));
+
+        Assert.Equal(100, stores[0].List(new HistoryQuery { Limit = 500 }).Count);
+    }
+
+    [Theory]
+    [InlineData("  ", null)]
+    [InlineData("foo", "\"foo\"*")]
+    [InlineData("foo bar", "\"foo\"* \"bar\"*")]
+    [InlineData("a\"b", "\"a\"\"b\"*")]
+    public void BuildFtsQuery_quotes_every_word(string input, string? expected) =>
+        Assert.Equal(expected, HistoryStore.BuildFtsQuery(input));
+
+    [Fact]
+    public void MakePreview_collapses_whitespace_and_truncates()
+    {
+        Assert.Equal("a b c", HistoryStore.MakePreview("  a\n\n b\t c  "));
+        Assert.Equal(201, HistoryStore.MakePreview(new string('x', 500)).Length);
+    }
+}
