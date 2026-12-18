@@ -21,7 +21,7 @@ public static class Autostart
 
     public static void Enable()
     {
-        var (fileName, arguments) = SelfCommand.Create("host", HostLauncher.DetachedFlag);
+        var (fileName, arguments) = StartCommand();
 
         if (OperatingSystem.IsWindows())
         {
@@ -34,6 +34,20 @@ public static class Autostart
         File.WriteAllText(path, OperatingSystem.IsMacOS()
             ? BuildLaunchAgentPlist(LaunchAgentLabel, fileName, arguments)
             : BuildDesktopEntry(fileName, arguments));
+    }
+
+    /// <summary>The host command for the login entry; through dnx when installed as a NuGet tool.</summary>
+    private static (string FileName, IReadOnlyList<string> Arguments) StartCommand()
+    {
+        var self = SelfCommand.Create("host", HostLauncher.DetachedFlag);
+        if (!DnxInstall.IsPackageCachePath(self.FileName))
+        {
+            return self;
+        }
+
+        var dotnet = DnxInstall.FindDotnet(Environment.GetEnvironmentVariable("PATH"), OperatingSystem.IsWindows(), File.Exists)
+            ?? throw new InvalidOperationException("clipmcp runs through dnx, but 'dotnet' was not found on the PATH for the login entry.");
+        return (dotnet, DnxInstall.DnxArguments("host", HostLauncher.DetachedFlag));
     }
 
     public static void Disable()
