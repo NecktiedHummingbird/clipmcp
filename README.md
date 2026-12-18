@@ -74,7 +74,9 @@ Sway, Hyprland and other wlroots-based compositors provide. GNOME does not; ther
 back to `wl-copy` from [wl-clipboard](https://github.com/bugaevc/wl-clipboard), so install that
 package on GNOME.
 
-**macOS:** the binaries are not notarized yet. After unpacking, remove the quarantine flag:
+**macOS:** prefer [dnx](#install). The archives are not notarized, so macOS blocks a downloaded
+binary; files that `dnx` fetches from NuGet are not marked as downloaded from the internet and
+should start without that. With an archive, remove the quarantine flag after unpacking:
 `xattr -d com.apple.quarantine clipmcp libe_sqlite3.dylib`.
 
 ## Use with an agent
