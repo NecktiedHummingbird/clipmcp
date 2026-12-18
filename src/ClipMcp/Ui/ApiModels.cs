@@ -7,7 +7,10 @@ public sealed record InfoResponse(string Name, string Version, string DataDirect
 
 public sealed record EntriesResponse(IReadOnlyList<ClipSummary> Entries, long? NextCursor);
 
-public sealed record FacetsResponse(IReadOnlyList<string> Agents, IReadOnlyList<string> Sessions);
+public sealed record FacetsResponse(IReadOnlyList<string> Agents, IReadOnlyList<SessionInfo> Sessions);
+
+/// <summary>Names a session; an empty name removes the user's name again.</summary>
+public sealed record RenameSessionRequest(string Session, string? Name);
 
 public sealed record PinRequest(bool Pinned);
 

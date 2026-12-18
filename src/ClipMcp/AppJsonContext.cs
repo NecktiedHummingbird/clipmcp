@@ -31,6 +31,7 @@ namespace ClipMcp;
 [JsonSerializable(typeof(DeleteAllResponse))]
 [JsonSerializable(typeof(SettingsResponse))]
 [JsonSerializable(typeof(SettingsRequest))]
+[JsonSerializable(typeof(RenameSessionRequest))]
 [JsonSerializable(typeof(long))]
 [JsonSerializable(typeof(int))]
 [JsonSerializable(typeof(bool))]

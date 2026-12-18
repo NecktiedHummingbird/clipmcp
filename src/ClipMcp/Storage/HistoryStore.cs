@@ -84,6 +84,11 @@ public sealed class HistoryStore
             blob.ExecuteNonQuery();
         }
 
+        if (clip.Session is not null)
+        {
+            RecordSession(connection, clip.Session, clip.SessionName, clip.WorkingDirectory, _time.GetUtcNow());
+        }
+
         Prune(connection);
         transaction.Commit();
 
@@ -94,10 +99,11 @@ public sealed class HistoryStore
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT id, title, kind, text, html, image_width, image_height, size_bytes,
-                   agent, session, cwd, created_at, last_used_at, pinned
-            FROM entries WHERE id = $id;
+        command.CommandText = $"""
+            SELECT e.id, e.title, e.kind, e.text, e.html, e.image_width, e.image_height, e.size_bytes,
+                   e.agent, e.session, e.cwd, e.created_at, e.last_used_at, e.pinned, {Schema.SessionDisplayName}
+            FROM entries e LEFT JOIN sessions s ON s.id = e.session
+            WHERE e.id = $id;
             """;
         command.Parameters.AddWithValue("$id", id);
 
@@ -123,6 +129,7 @@ public sealed class HistoryStore
             CreatedAt = FromUnixMs(reader.GetInt64(11)),
             LastUsedAt = reader.IsDBNull(12) ? null : FromUnixMs(reader.GetInt64(12)),
             Pinned = reader.GetInt64(13) != 0,
+            SessionName = GetNullableString(reader, 14),
         };
     }
 
@@ -142,32 +149,34 @@ public sealed class HistoryStore
         using var connection = Open();
         using var command = connection.CreateCommand();
 
-        var sql = new StringBuilder("""
-            SELECT id, title, kind, substr(coalesce(text, html, ''), 1, 600), image_width, image_height,
-                   size_bytes, agent, session, cwd, created_at, last_used_at, pinned
-            FROM entries
+        var sql = new StringBuilder($"""
+            SELECT e.id, e.title, e.kind, substr(coalesce(e.text, e.html, ''), 1, 600), e.image_width, e.image_height,
+                   e.size_bytes, e.agent, e.session, e.cwd, e.created_at, e.last_used_at, e.pinned, {Schema.SessionDisplayName}
+            FROM entries e LEFT JOIN sessions s ON s.id = e.session
             WHERE 1 = 1
             """);
 
         var ftsQuery = BuildFtsQuery(query.Search);
         if (ftsQuery is not null)
         {
-            sql.Append(" AND id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH $fts)");
+            // Content and title through the full-text index; the session name as plain text.
+            sql.Append($" AND (e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH $fts) OR {Schema.SessionDisplayName} LIKE $like ESCAPE '\\')");
             command.Parameters.AddWithValue("$fts", ftsQuery);
+            command.Parameters.AddWithValue("$like", "%" + EscapeLike(query.Search!.Trim()) + "%");
         }
 
-        AddFilter(sql, command, "agent = $agent", "$agent", query.Agent);
-        AddFilter(sql, command, "session = $session", "$session", query.Session);
-        AddFilter(sql, command, "kind = $kind", "$kind", query.Kind is { } kind ? (int)kind : null);
-        AddFilter(sql, command, "created_at >= $from", "$from", query.From?.ToUnixTimeMilliseconds());
-        AddFilter(sql, command, "created_at <= $to", "$to", query.To?.ToUnixTimeMilliseconds());
-        AddFilter(sql, command, "id < $before", "$before", query.BeforeId);
+        AddFilter(sql, command, "e.agent = $agent", "$agent", query.Agent);
+        AddFilter(sql, command, "e.session = $session", "$session", query.Session);
+        AddFilter(sql, command, "e.kind = $kind", "$kind", query.Kind is { } kind ? (int)kind : null);
+        AddFilter(sql, command, "e.created_at >= $from", "$from", query.From?.ToUnixTimeMilliseconds());
+        AddFilter(sql, command, "e.created_at <= $to", "$to", query.To?.ToUnixTimeMilliseconds());
+        AddFilter(sql, command, "e.id < $before", "$before", query.BeforeId);
         if (query.PinnedOnly)
         {
-            sql.Append(" AND pinned = 1");
+            sql.Append(" AND e.pinned = 1");
         }
 
-        sql.Append(" ORDER BY id DESC LIMIT $limit;");
+        sql.Append(" ORDER BY e.id DESC LIMIT $limit;");
         command.Parameters.AddWithValue("$limit", Math.Clamp(query.Limit, 1, 500));
         command.CommandText = sql.ToString();
 
@@ -190,6 +199,7 @@ public sealed class HistoryStore
                 CreatedAt = FromUnixMs(reader.GetInt64(10)),
                 LastUsedAt = reader.IsDBNull(11) ? null : FromUnixMs(reader.GetInt64(11)),
                 Pinned = reader.GetInt64(12) != 0,
+                SessionName = GetNullableString(reader, 13),
             });
         }
 
@@ -197,28 +207,53 @@ public sealed class HistoryStore
     }
 
     /// <summary>Distinct agents and sessions (most recently used first), for filter drop-downs.</summary>
-    public (IReadOnlyList<string> Agents, IReadOnlyList<string> Sessions) GetFacets()
+    public (IReadOnlyList<string> Agents, IReadOnlyList<SessionInfo> Sessions) GetFacets()
     {
         using var connection = Open();
-        return (Distinct(connection, "agent"), Distinct(connection, "session"));
 
-        static IReadOnlyList<string> Distinct(SqliteConnection connection, string column)
+        var agents = new List<string>();
+        using (var command = connection.CreateCommand())
         {
-            using var command = connection.CreateCommand();
-            // column is one of two constants above, never user input.
-            command.CommandText = $"""
-                SELECT {column} FROM entries WHERE {column} IS NOT NULL
-                GROUP BY {column} ORDER BY max(id) DESC LIMIT 100;
+            command.CommandText = """
+                SELECT agent FROM entries WHERE agent IS NOT NULL
+                GROUP BY agent ORDER BY max(id) DESC LIMIT 100;
                 """;
-            var values = new List<string>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                values.Add(reader.GetString(0));
+                agents.Add(reader.GetString(0));
             }
-
-            return values;
         }
+
+        var sessions = new List<SessionInfo>();
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = $"""
+                SELECT e.session, {Schema.SessionDisplayName}, s.user_name IS NOT NULL
+                FROM entries e LEFT JOIN sessions s ON s.id = e.session
+                WHERE e.session IS NOT NULL
+                GROUP BY e.session ORDER BY max(e.id) DESC LIMIT 100;
+                """;
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                sessions.Add(new SessionInfo(reader.GetString(0), GetNullableString(reader, 1), reader.GetInt64(2) != 0));
+            }
+        }
+
+        return (agents, sessions);
+    }
+
+    /// <summary>Sets the user's name for a session; null or blank removes it (the agent's or automatic name shows again).</summary>
+    /// <returns>False if the session is unknown.</returns>
+    public bool RenameSession(string session, string? name)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE sessions SET user_name = $name WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", session);
+        command.Parameters.AddWithValue("$name", string.IsNullOrWhiteSpace(name) ? DBNull.Value : SessionNames.Normalize(name));
+        return command.ExecuteNonQuery() > 0;
     }
 
     public bool SetPinned(long id, bool pinned) =>
@@ -240,6 +275,8 @@ public sealed class HistoryStore
         {
             command.CommandText = keepPinned ? "DELETE FROM entries WHERE pinned = 0;" : "DELETE FROM entries;";
             deleted = command.ExecuteNonQuery();
+            command.CommandText = "DELETE FROM sessions WHERE id NOT IN (SELECT session FROM entries WHERE session IS NOT NULL);";
+            command.ExecuteNonQuery();
         }
 
         if (deleted > 0)
@@ -334,12 +371,19 @@ public sealed class HistoryStore
         Execute(connection, "PRAGMA journal_mode = WAL;");
 
         using var transaction = connection.BeginTransaction(deferred: false);
-        if (ReadUserVersion(connection) < Schema.Version)
+        var version = ReadUserVersion(connection);
+        if (version < 1)
         {
             Execute(connection, Schema.CreateV1);
-            Execute(connection, $"PRAGMA user_version = {Schema.Version};");
         }
 
+        if (version < 2)
+        {
+            Execute(connection, Schema.CreateV2);
+            BackfillSessions(connection);
+        }
+
+        Execute(connection, $"PRAGMA user_version = {Schema.Version};");
         transaction.Commit();
     }
 
@@ -361,6 +405,45 @@ public sealed class HistoryStore
         command.Parameters.AddWithValue("$max", MaxEntries);
         command.ExecuteNonQuery();
     }
+
+    /// <summary>Makes sure the session has a row (with its automatic name) and stores the agent's name.</summary>
+    private void RecordSession(SqliteConnection connection, string session, string? agentName, string? workingDirectory, DateTimeOffset time)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO sessions (id, auto_name, agent_name) VALUES ($id, $auto, $agent)
+            ON CONFLICT(id) DO UPDATE SET agent_name = coalesce(excluded.agent_name, agent_name);
+            """;
+        command.Parameters.AddWithValue("$id", session);
+        command.Parameters.AddWithValue("$auto", SessionNames.Automatic(workingDirectory, time, _time.LocalTimeZone));
+        command.Parameters.AddWithValue("$agent", string.IsNullOrWhiteSpace(agentName) ? DBNull.Value : SessionNames.Normalize(agentName));
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Migration to v2: automatic names for sessions recorded before names existed.</summary>
+    private void BackfillSessions(SqliteConnection connection)
+    {
+        var sessions = new List<(string Id, string? Cwd, long CreatedAt)>();
+        using (var command = connection.CreateCommand())
+        {
+            // The first entry of each session gives folder and time (SQLite takes the other
+            // columns from the row with the minimum).
+            command.CommandText = "SELECT session, cwd, min(created_at) FROM entries WHERE session IS NOT NULL GROUP BY session;";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                sessions.Add((reader.GetString(0), GetNullableString(reader, 1), reader.GetInt64(2)));
+            }
+        }
+
+        foreach (var (id, cwd, createdAt) in sessions)
+        {
+            RecordSession(connection, id, null, cwd, FromUnixMs(createdAt));
+        }
+    }
+
+    private static string EscapeLike(string value) =>
+        value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
     private int Execute(string sql, long id, object? value)
     {

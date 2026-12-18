@@ -19,6 +19,9 @@ public sealed record NewClip
 
     public string? Agent { get; init; }
     public string? Session { get; init; }
+
+    /// <summary>Name of the session given by the agent, if any.</summary>
+    public string? SessionName { get; init; }
     public string? WorkingDirectory { get; init; }
 
     public long SizeBytes =>

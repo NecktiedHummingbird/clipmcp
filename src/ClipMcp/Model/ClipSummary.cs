@@ -12,6 +12,9 @@ public sealed record ClipSummary
     public required long SizeBytes { get; init; }
     public string? Agent { get; init; }
     public string? Session { get; init; }
+
+    /// <summary>Readable name of the session (user's, agent's or automatic).</summary>
+    public string? SessionName { get; init; }
     public string? WorkingDirectory { get; init; }
     public required DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? LastUsedAt { get; init; }

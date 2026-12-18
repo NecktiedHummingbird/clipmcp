@@ -117,7 +117,7 @@ public sealed class HistoryStoreTests : IDisposable
 
         var (agents, sessions) = store.GetFacets();
         Assert.Equal(["other", "claude-code"], agents);
-        Assert.Equal(["s1", "s2"], sessions);
+        Assert.Equal(["s1", "s2"], sessions.Select(session => session.Id));
     }
 
     [Fact]
@@ -243,5 +243,83 @@ public sealed class HistoryStoreTests : IDisposable
     {
         Assert.Equal("a b c", HistoryStore.MakePreview("  a\n\n b\t c  "));
         Assert.Equal(201, HistoryStore.MakePreview(new string('x', 500)).Length);
+    }
+
+    [Fact]
+    public void Sessions_get_an_automatic_name_from_folder_and_time()
+    {
+        var store = CreateStore();
+
+        var entry = store.Add(Text("a", session: "s1") with { WorkingDirectory = "/home/u/repos/clipboard-mcp" });
+
+        Assert.StartsWith("clipboard-mcp · ", entry.SessionName);
+        Assert.Matches(@"\d{4}-\d{2}-\d{2} \d{2}:\d{2}$", entry.SessionName);
+    }
+
+    [Fact]
+    public void The_agents_name_is_kept_and_the_users_name_wins()
+    {
+        var store = CreateStore();
+        store.Add(Text("a", session: "s1") with { SessionName = "Tray  icon\nwork" });
+        var later = store.Add(Text("b", session: "s1")); // no name: the agent's name stays
+
+        Assert.Equal("Tray icon work", later.SessionName);
+
+        Assert.True(store.RenameSession("s1", "My name"));
+        store.Add(Text("c", session: "s1") with { SessionName = "Agent again" });
+        var session = Assert.Single(store.GetFacets().Sessions);
+        Assert.Equal(new SessionInfo("s1", "My name", Renamed: true), session);
+
+        Assert.True(store.RenameSession("s1", " ")); // reset: the agent's latest name shows again
+        Assert.Equal("Agent again", store.Get(later.Id)!.SessionName);
+        Assert.False(store.RenameSession("unknown", "x"));
+    }
+
+    [Fact]
+    public void Search_also_matches_session_names()
+    {
+        var store = CreateStore();
+        store.Add(Text("alpha", session: "s1") with { SessionName = "Tray icon" });
+        store.Add(Text("beta", session: "s2") with { SessionName = "Settings 100%" });
+
+        Assert.Equal("alpha", Assert.Single(store.List(new HistoryQuery { Search = "tray" })).Title);
+        Assert.Equal("beta", Assert.Single(store.List(new HistoryQuery { Search = "100%" })).Title);
+        Assert.Empty(store.List(new HistoryQuery { Search = "1%" })); // % is literal, not a wildcard
+    }
+
+    [Fact]
+    public void Migration_from_version_1_names_existing_sessions()
+    {
+        var path = Path.Combine(_dir, "history.db");
+        using (var connection = new SqliteConnection($"Data Source={path}"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = Schema.CreateV1 + """
+                INSERT INTO entries (title, kind, text, size_bytes, session, cwd, created_at)
+                VALUES ('old', 0, 'old', 3, 's-old', '/work/project', 1766050000000);
+                PRAGMA user_version = 1;
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        SqliteConnection.ClearAllPools();
+        var store = CreateStore();
+
+        var entry = Assert.Single(store.List(new HistoryQuery()));
+        Assert.StartsWith("project · 2025-12-18 ", entry.SessionName);
+        Assert.Equal("new", store.Add(Text("new", session: "s-old")).Title); // still writable
+    }
+
+    [Fact]
+    public void Deleting_all_entries_forgets_their_sessions()
+    {
+        var store = CreateStore();
+        store.Add(Text("a", session: "s1") with { SessionName = "x" });
+
+        store.DeleteAll(keepPinned: false);
+
+        Assert.Empty(store.GetFacets().Sessions);
+        Assert.False(store.RenameSession("s1", "y"));
     }
 }

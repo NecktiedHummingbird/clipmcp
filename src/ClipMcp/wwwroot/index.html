@@ -27,8 +27,8 @@
   header h1 { font-size: 15px; margin: 0 8px 0 0; display: flex; align-items: center; gap: 6px; }
   .live { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
   .live.on { background: #2fb36b; }
-  #search { flex: 1 1 240px; min-width: 160px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
-  select, .toggle { padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); max-width: 220px; }
+  #search { flex: 1 1 160px; min-width: 160px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+  select, .toggle { padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); max-width: 180px; text-overflow: ellipsis; }
   .toggle { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
   .bulk { margin-left: auto; display: flex; gap: 6px; }
   .bulk .btn { padding: 6px 10px; }
@@ -51,6 +51,8 @@
   #detail h2 { margin: 0 0 6px; font-size: 18px; word-break: break-word; }
   .meta { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; color: var(--muted); font-size: 12px; margin-bottom: 14px; }
   .meta span:nth-child(even) { color: var(--text); word-break: break-all; }
+  .meta .rename { margin-left: 6px; padding: 0 4px; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; }
+  .meta .rename:hover { color: var(--text); }
   .actions { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
   .btn { padding: 7px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--panel); cursor: pointer; }
   .btn:hover { background: var(--hover); }
@@ -177,6 +179,8 @@ const TEXTS = {
     htmlPreview: "HTML preview", rendered: "Rendered", source: "Source", plainTextFallback: "Plain-text fallback",
     copied: "Copied to clipboard", copyFailed: "Copy failed: {error}",
     pinFailed: "Could not change the pin: {error}",
+    renameSession: "Rename session", renameSessionPrompt: "Name of the session (empty: name given by the agent or automatic):",
+    sessionRenamed: "Session renamed", renameFailed: "Could not rename the session: {error}",
     confirmDelete: "Delete “{title}”?", deleted: "Deleted", deleteFailed: "Could not delete: {error}",
     confirmDeleteUnpinned: "Delete all unpinned entries? Pinned entries are kept. Filters are ignored.",
     confirmDeleteAll: "Delete ALL entries, including pinned ones? Filters are ignored. This cannot be undone.",
@@ -211,6 +215,8 @@ const TEXTS = {
     htmlPreview: "HTML-Vorschau", rendered: "Gerendert", source: "Quelltext", plainTextFallback: "Text-Fallback",
     copied: "In die Zwischenablage kopiert", copyFailed: "Kopieren fehlgeschlagen: {error}",
     pinFailed: "Anpinnen konnte nicht geändert werden: {error}",
+    renameSession: "Session umbenennen", renameSessionPrompt: "Name der Session (leer: Name vom Agent oder automatisch):",
+    sessionRenamed: "Session umbenannt", renameFailed: "Session konnte nicht umbenannt werden: {error}",
     confirmDelete: "„{title}“ löschen?", deleted: "Gelöscht", deleteFailed: "Löschen fehlgeschlagen: {error}",
     confirmDeleteUnpinned: "Alle ungepinnten Einträge löschen? Angepinnte bleiben erhalten. Filter werden ignoriert.",
     confirmDeleteAll: "ALLE Einträge löschen, auch angepinnte? Filter werden ignoriert. Das lässt sich nicht rückgängig machen.",
@@ -366,7 +372,7 @@ function renderList() {
       el("div", { class: "time", title: formatDate(entry.createdAt) }, relativeTime(entry.createdAt)),
       entry.kind === "Image"
         ? el("img", { class: "thumb", src: `/api/entries/${entry.id}/image`, alt: "", loading: "lazy" })
-        : el("div", { class: "preview" }, [entry.agent, shortSession(entry.session)].filter(Boolean).join(" · ") + (entry.preview ? " — " + entry.preview : "")),
+        : el("div", { class: "preview" }, [entry.agent, entry.sessionName ?? shortSession(entry.session)].filter(Boolean).join(" · ") + (entry.preview ? " — " + entry.preview : "")),
     ));
   }
 
@@ -378,15 +384,16 @@ function renderList() {
 async function loadFacets() {
   try {
     const facets = await api("GET", "/facets");
-    fillSelect($("agent"), facets.agents, t("allAgents"), (value) => value);
-    fillSelect($("session"), facets.sessions, t("allSessions"), shortSession);
+    fillSelect($("agent"), facets.agents.map((agent) => ({ value: agent, label: agent })), t("allAgents"));
+    fillSelect($("session"), facets.sessions.map((session) => ({ value: session.id, label: session.name ?? shortSession(session.id) })), t("allSessions"));
   } catch { /* filters are optional */ }
 }
 
-function fillSelect(select, values, allLabel, label) {
+// options: [{ value, label }]; the value (e.g. the session id) is shown as tooltip.
+function fillSelect(select, options, allLabel) {
   const current = select.value;
-  select.replaceChildren(el("option", { value: "" }, allLabel), ...values.map((value) => el("option", { value, title: value }, label(value))));
-  select.value = values.includes(current) ? current : "";
+  select.replaceChildren(el("option", { value: "" }, allLabel), ...options.map(({ value, label }) => el("option", { value, title: value }, label)));
+  select.value = options.some((option) => option.value === current) ? current : "";
 }
 
 // ---------- detail ----------
@@ -417,7 +424,8 @@ function renderDetail() {
     [t("created"), formatDate(entry.createdAt)],
     [t("lastCopied"), entry.lastUsedAt ? formatDate(entry.lastUsedAt) : null],
     [t("agent"), entry.agent],
-    [t("session"), entry.session],
+    [t("session"), entry.session ? el("span", { title: entry.session }, entry.sessionName ?? entry.session,
+      el("button", { class: "rename", title: t("renameSession"), "aria-label": t("renameSession"), onclick: () => renameSession(entry) }, "✎")) : null],
     [t("directory"), entry.workingDirectory],
     [t("kind"), t("kind" + entry.kind) + (entry.imageWidth ? ` · ${entry.imageWidth}×${entry.imageHeight}` : "")],
     [t("size"), formatSize(entry.sizeBytes)],
@@ -459,6 +467,18 @@ function renderContent(entry) {
 }
 
 // ---------- actions ----------
+
+async function renameSession(entry) {
+  const name = prompt(t("renameSessionPrompt"), entry.sessionName ?? "");
+  if (name === null) return; // cancelled
+  try {
+    await api("POST", "/sessions/rename", { session: entry.session, name: name.trim() || null });
+    toast(t("sessionRenamed"));
+    await Promise.all([select(entry.id), refresh()]);
+  } catch (error) {
+    toast(t("renameFailed", { error: error.message }), true);
+  }
+}
 
 async function copyEntry(id) {
   try {

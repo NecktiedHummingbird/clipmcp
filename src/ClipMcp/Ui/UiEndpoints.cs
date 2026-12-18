@@ -50,6 +50,10 @@ public static class UiEndpoints
             return new FacetsResponse(agents, sessions);
         });
 
+        // The session id goes in the body: overridden ids may contain any character.
+        api.MapPost("/sessions/rename", Results<NoContent, NotFound> (ClipService service, RenameSessionRequest request) =>
+            service.Store.RenameSession(request.Session, request.Name) ? TypedResults.NoContent() : TypedResults.NotFound());
+
         api.MapGet("/entries/{id:long}", Results<Ok<ClipEntry>, NotFound> (ClipService service, long id) =>
             service.Store.Get(id) is { } entry ? TypedResults.Ok(entry) : TypedResults.NotFound());
 

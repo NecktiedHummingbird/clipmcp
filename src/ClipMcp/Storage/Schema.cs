@@ -3,7 +3,7 @@ namespace ClipMcp.Storage;
 /// <summary>SQL schema of the history database. Bump <see cref="Version"/> and add a migration when changing it.</summary>
 internal static class Schema
 {
-    public const int Version = 1;
+    public const int Version = 2;
 
     public const string CreateV1 = """
         CREATE TABLE IF NOT EXISTS entries (
@@ -52,4 +52,20 @@ internal static class Schema
             INSERT INTO entries_fts(rowid, title, text, html) VALUES (new.id, new.title, new.text, new.html);
         END;
         """;
+
+    /// <summary>
+    /// Readable session names. Shown is the first one set: the user's (history UI), the agent's
+    /// (copy_to_clipboard sessionName), or the automatic one (folder and time of the first copy).
+    /// </summary>
+    public const string CreateV2 = """
+        CREATE TABLE IF NOT EXISTS sessions (
+            id          TEXT PRIMARY KEY,
+            auto_name   TEXT NOT NULL,
+            agent_name  TEXT,
+            user_name   TEXT
+        );
+        """;
+
+    /// <summary>SQL expression for the name shown for session row alias <c>s</c>.</summary>
+    public const string SessionDisplayName = "coalesce(s.user_name, s.agent_name, s.auto_name)";
 }
