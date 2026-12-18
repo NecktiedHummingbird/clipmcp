@@ -39,6 +39,8 @@ public sealed class TrayControllerTests
         Assert.Equal(
             ["Verlauf im Browser öffnen", "-", "(Verlauf ist leer)", "-", "Beim Anmelden starten", "Beenden"],
             menu.Select(item => item.Label));
+        Assert.Equal("Zwischenablage-Verlauf für KI-Agents", TrayTexts.For("de").Tooltip);
+        Assert.Equal(TrayTexts.English, TrayTexts.For("fr")); // English is the fallback
     }
 
     [Fact]

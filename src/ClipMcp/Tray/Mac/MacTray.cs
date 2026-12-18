@@ -20,6 +20,7 @@ public sealed unsafe class MacTray : ITrayIcon
     private static MacTray? s_instance;
 
     private nint _statusItem;
+    private string _tooltip = AppInfo.Name;
     private nint _target;
     private IReadOnlyList<TrayMenuItem> _items = []; // only touched on the main thread
 
@@ -53,6 +54,14 @@ public sealed unsafe class MacTray : ITrayIcon
 
     public void SetMenu(IReadOnlyList<TrayMenuItem> items) => MacMainThread.Post(() => ApplyMenu(items));
 
+    public void SetTooltip(string description) => MacMainThread.Post(() =>
+    {
+        if (_statusItem != 0)
+        {
+            ObjC.Send(ObjC.Send(_statusItem, "button"), "setToolTip:", ObjC.String($"{_tooltip}\n{description}"));
+        }
+    });
+
     public void Dispose()
     {
         MacMainThread.Post(() =>
@@ -69,6 +78,7 @@ public sealed unsafe class MacTray : ITrayIcon
 
     private void CreateStatusItem(string tooltip)
     {
+        _tooltip = tooltip;
         ObjC.EnsureAppKitLoaded();
         var application = ObjC.Send(ObjC.Class("NSApplication"), "sharedApplication");
         ObjC.Send(application, "setActivationPolicy:", NSApplicationActivationPolicyAccessory);

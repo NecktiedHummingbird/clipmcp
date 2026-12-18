@@ -73,6 +73,7 @@ public sealed class TrayController(ITrayIcon tray, ClipService service, ChangeNo
                 UpdateMenu();
             },
         };
+        tray.SetTooltip(actions.Texts().Tooltip);
         tray.SetMenu(BuildMenu(recent, menuActions));
     }
 

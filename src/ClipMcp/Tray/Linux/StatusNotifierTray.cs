@@ -16,6 +16,7 @@ public sealed class StatusNotifierTray : ITrayIcon
 
     private DBusConnection? _connection;
     private DBusMenu? _menu;
+    private StatusNotifierItem? _item;
     private string? _busName;
 
     public async Task<bool> ShowAsync(string tooltip, Action onActivate, CancellationToken cancellationToken)
@@ -36,7 +37,8 @@ public sealed class StatusNotifierTray : ITrayIcon
             }
 
             _menu = new DBusMenu(connection);
-            connection.AddMethodHandlers([new StatusNotifierItem(tooltip, onActivate), _menu]);
+            _item = new StatusNotifierItem(tooltip, onActivate);
+            connection.AddMethodHandlers([_item, _menu]);
 
             // The well-known name pattern the specification suggests: org.kde.StatusNotifierItem-<pid>-<n>.
             _busName = $"org.kde.StatusNotifierItem-{Environment.ProcessId}-1";
@@ -56,6 +58,21 @@ public sealed class StatusNotifierTray : ITrayIcon
     }
 
     public void SetMenu(IReadOnlyList<TrayMenuItem> items) => _menu?.SetItems(items);
+
+    public void SetTooltip(string description)
+    {
+        if (_item is null || _connection is null || _item.Description == description)
+        {
+            return;
+        }
+
+        _item.Description = description;
+
+        // Tells the panel to read the ToolTip property again.
+        using var writer = _connection.GetMessageWriter();
+        writer.WriteSignalHeader(null, StatusNotifierItem.ObjectPath, StatusNotifierItem.Interface, "NewToolTip", null);
+        _connection.TrySendMessage(writer.CreateMessage());
+    }
 
     public void Dispose()
     {
@@ -116,7 +133,17 @@ public sealed class StatusNotifierTray : ITrayIcon
     /// <summary>The org.kde.StatusNotifierItem object: icon, tooltip and the left click.</summary>
     private sealed class StatusNotifierItem(string tooltip, Action onActivate) : IPathMethodHandler
     {
-        private const string Interface = "org.kde.StatusNotifierItem";
+        public const string ObjectPath = "/StatusNotifierItem";
+        public const string Interface = "org.kde.StatusNotifierItem";
+
+        private volatile string _description = string.Empty;
+
+        /// <summary>Second line of the tooltip (localized).</summary>
+        public string Description
+        {
+            get => _description;
+            set => _description = value;
+        }
         private static readonly int[] IconSizes = [16, 22, 24, 32, 48, 64];
 
         private static readonly ReadOnlyMemory<byte> IntrospectionXml = """
@@ -134,6 +161,7 @@ public sealed class StatusNotifierTray : ITrayIcon
               <property name="ToolTip" type="(sa(iiay)ss)" access="read"/>
               <property name="ItemIsMenu" type="b" access="read"/>
               <property name="Menu" type="o" access="read"/>
+              <signal name="NewToolTip"/>
             </interface>
             """u8.ToArray();
 
@@ -144,7 +172,7 @@ public sealed class StatusNotifierTray : ITrayIcon
         private readonly (int Size, byte[] Argb)[] _pixmaps =
             IconSizes.Select(size => (size, TrayIconArt.ToArgbBigEndian(TrayIconArt.RenderRgba(size)))).ToArray();
 
-        public string Path => "/StatusNotifierItem";
+        public string Path => ObjectPath;
 
         public bool HandlesChildPaths => false;
 
@@ -248,7 +276,7 @@ public sealed class StatusNotifierTray : ITrayIcon
                     writer.WriteString(string.Empty);
                     writer.WriteArrayEnd(writer.WriteArrayStart(DBusType.Struct));
                     writer.WriteString(tooltip);
-                    writer.WriteString("Clipboard history for AI agents");
+                    writer.WriteString(Description);
                     break;
                 case "ItemIsMenu":
                     writer.WriteVariantBool(false); // left click activates, right click shows the menu

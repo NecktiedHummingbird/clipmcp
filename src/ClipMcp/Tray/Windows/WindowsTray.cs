@@ -13,6 +13,7 @@ public sealed unsafe partial class WindowsTray : ITrayIcon
 {
     private const uint WmTrayCallback = WmApp + 1; // our icon's mouse events
     private const uint WmShutdown = WmApp + 2;      // posted by Dispose to end the loop
+    private const uint WmUpdateTooltip = WmApp + 3; // posted by SetTooltip
     private const uint WmApp = 0x8000;
     private const uint WmNull = 0x0000;
     private const uint WmDestroy = 0x0002;
@@ -36,6 +37,7 @@ public sealed unsafe partial class WindowsTray : ITrayIcon
     private nint _icon;
     private uint _taskbarCreatedMessage;
     private string _tooltip = AppInfo.Name;
+    private volatile string _description = string.Empty;
     private Action _onActivate = () => { };
     private IReadOnlyList<TrayMenuItem> _items = [];
 
@@ -54,6 +56,15 @@ public sealed unsafe partial class WindowsTray : ITrayIcon
     }
 
     public void SetMenu(IReadOnlyList<TrayMenuItem> items) => Volatile.Write(ref _items, items);
+
+    public void SetTooltip(string description)
+    {
+        _description = description;
+        if (_window != 0)
+        {
+            PostMessageW(_window, WmUpdateTooltip, 0, 0); // the icon belongs to the message loop thread
+        }
+    }
 
     public void Dispose()
     {
@@ -113,6 +124,10 @@ public sealed unsafe partial class WindowsTray : ITrayIcon
                         break;
                 }
 
+                return 0;
+
+            case WmUpdateTooltip:
+                NotifyIcon(NimModify, NifTip);
                 return 0;
 
             case WmShutdown:
@@ -186,7 +201,8 @@ public sealed unsafe partial class WindowsTray : ITrayIcon
             hIcon = _icon,
         };
 
-        var tip = _tooltip.AsSpan(0, Math.Min(_tooltip.Length, 127));
+        var text = string.IsNullOrEmpty(_description) ? _tooltip : $"{_tooltip}\n{_description}";
+        var tip = text.AsSpan(0, Math.Min(text.Length, 127));
         tip.CopyTo(new Span<char>(data.szTip, 128));
         return Shell_NotifyIconW(action, &data) != 0;
     }

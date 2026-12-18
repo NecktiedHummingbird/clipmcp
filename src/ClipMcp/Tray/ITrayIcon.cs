@@ -28,6 +28,9 @@ public interface ITrayIcon : IDisposable
 
     /// <summary>Replaces the menu.</summary>
     void SetMenu(IReadOnlyList<TrayMenuItem> items);
+
+    /// <summary>Sets the description shown with the app name when hovering the icon.</summary>
+    void SetTooltip(string description);
 }
 
 /// <summary>Used where no tray implementation exists, and when the tray is disabled.</summary>
@@ -37,6 +40,10 @@ public sealed class NullTrayIcon : ITrayIcon
         Task.FromResult(false);
 
     public void SetMenu(IReadOnlyList<TrayMenuItem> items)
+    {
+    }
+
+    public void SetTooltip(string description)
     {
     }
 
