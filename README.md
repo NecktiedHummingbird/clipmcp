@@ -36,6 +36,29 @@ plus a lightweight browser UI to search the history and copy any entry again.
 
 ## Install
 
+### Let your agent install it
+
+Paste this prompt into Claude Code or another coding agent; it sets everything up and checks it:
+
+```text
+Install clipmcp for me (https://github.com/NecktiedHummingbird/clipmcp), the MCP server that
+lets you put text, HTML and images on my clipboard. Read the README there first.
+
+1. Check whether the .NET SDK 10 or later is installed (`dotnet --version`).
+   - If it is: use dnx. If the `dnx` command is missing, use `dotnet dnx` everywhere instead.
+   - If it is not: on Windows install with WinGet; otherwise ask me whether to install the
+     .NET SDK or to use the release archive for my platform.
+2. Register `serve` as an MCP server for yourself, for all my projects (in Claude Code:
+   `claude mcp add --scope user`). With dnx the command is
+   `dnx NecktiedHummingbird.clipmcp --yes -- serve`.
+3. Turn on the autostart (`autostart on`) and start the host now (`ui`, opens the history
+   in my browser).
+4. Check with `status` that the host runs. Tell me if I need to restart you to load the new
+   MCP server, and what you changed.
+```
+
+### Install it yourself
+
 **With dnx (all platforms, needs the .NET SDK 10 or later):** nothing to install. `dnx` downloads
 clipmcp from [NuGet](https://www.nuget.org/packages/NecktiedHummingbird.clipmcp) on first use and
 runs the newest release; the package contains the same Native AOT builds as the archives. Register
