@@ -187,7 +187,8 @@ jobs:
         run: |
           ls -la nupkg nupkg/platforms
           dotnet nuget push "nupkg/platforms/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
-          dotnet nuget push "nupkg/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          # Only the main package from this job: packing it also builds one for this runner's platform.
+          dotnet nuget push "nupkg/NecktiedHummingbird.clipmcp.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   winget:
     name: Submit to WinGet
