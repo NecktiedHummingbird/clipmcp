@@ -98,13 +98,18 @@ public static class HostCommand
             Console.WriteLine("Could not open a browser; open the address above manually.");
         }
 
+        var service = app.Services.GetRequiredService<ClipService>();
         using var tray = TrayIconFactory.Create();
         var trayController = new TrayController(
             tray,
-            app.Services.GetRequiredService<ClipService>(),
+            service,
             app.Services.GetRequiredService<ChangeNotifier>(),
-            openHistory: () => BrowserLauncher.TryOpen(options.UiUrl),
-            quit: app.Lifetime.StopApplication);
+            new TrayActions(
+                OpenHistory: () => BrowserLauncher.TryOpen(options.UiUrl),
+                Copy: id => _ = RestoreFromTrayAsync(service, id),
+                IsAutostartEnabled: Autostart.IsEnabled,
+                SetAutostart: SetAutostartFromTray,
+                Quit: app.Lifetime.StopApplication));
         var trayTask = trayController.RunAsync(app.Lifetime.ApplicationStopping);
 
         await app.WaitForShutdownAsync();
@@ -112,6 +117,37 @@ public static class HostCommand
         (app.Services.GetRequiredService<IClipboard>() as IDisposable)?.Dispose();
         Console.WriteLine($"[{DateTimeOffset.Now:u}] clipmcp host stopped.");
         return 0;
+    }
+
+    private static async Task RestoreFromTrayAsync(ClipService service, long id)
+    {
+        try
+        {
+            await service.RestoreAsync(id, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Could not copy entry {id} from the tray: {ex.Message}");
+        }
+    }
+
+    private static void SetAutostartFromTray(bool enabled)
+    {
+        try
+        {
+            if (enabled)
+            {
+                Autostart.Enable();
+            }
+            else
+            {
+                Autostart.Disable();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Console.Error.WriteLine($"Could not change autostart: {ex.Message}");
+        }
     }
 
     private static bool TryParseArguments(string[] args, out int? port, out bool openBrowser, out bool detached)

@@ -4,24 +4,46 @@ using ClipMcp.Ui;
 
 namespace ClipMcp.Tray;
 
-/// <summary>Keeps the tray menu in sync with the history: open UI, recent entries, quit.</summary>
-public sealed class TrayController(ITrayIcon tray, ClipService service, ChangeNotifier notifier, Action openHistory, Action quit)
+/// <summary>What the tray menu entries do; injected so the menu can be tested without a host.</summary>
+public sealed record TrayActions(
+    Action OpenHistory,
+    Action<long> Copy,
+    Func<bool> IsAutostartEnabled,
+    Action<bool> SetAutostart,
+    Action Quit);
+
+/// <summary>
+/// Keeps the tray menu in sync with the history: open the UI, copy a recent entry again,
+/// toggle autostart, quit the host.
+/// </summary>
+public sealed class TrayController(ITrayIcon tray, ClipService service, ChangeNotifier notifier, TrayActions actions)
 {
     public const int RecentEntryCount = 8;
+    private const int MaxLabelLength = 50;
 
+    /// <summary>Shows the icon and updates its menu on every history change until cancelled.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        if (!tray.IsSupported)
+        bool shown;
+        try
         {
+            shown = await tray.ShowAsync(AppInfo.Name, actions.OpenHistory, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Console.Error.WriteLine($"Tray icon not available: {ex.Message}");
             return;
         }
 
-        tray.Show(AppInfo.Name, openHistory);
+        if (!shown)
+        {
+            Console.Error.WriteLine("No system tray found; running without a tray icon.");
+            return;
+        }
+
         while (!cancellationToken.IsCancellationRequested)
         {
-            var recent = service.Store.List(new HistoryQuery { Limit = RecentEntryCount });
-            tray.SetMenu(BuildMenu(recent, openHistory, Copy, quit));
-
+            UpdateMenu();
             try
             {
                 await notifier.WaitForChangeAsync(cancellationToken);
@@ -31,21 +53,46 @@ public sealed class TrayController(ITrayIcon tray, ClipService service, ChangeNo
                 break;
             }
         }
-
-        void Copy(long id) => _ = service.RestoreAsync(id, CancellationToken.None);
     }
 
-    internal static IReadOnlyList<TrayMenuItem> BuildMenu(
-        IReadOnlyList<ClipSummary> recent, Action openHistory, Action<long> copy, Action quit)
+    private void UpdateMenu()
     {
-        var items = new List<TrayMenuItem> { new("Open history in browser", openHistory), TrayMenuItem.Separator };
+        var recent = service.Store.List(new HistoryQuery { Limit = RecentEntryCount });
+        var menuActions = actions with
+        {
+            // Changing autostart does not touch the history, so refresh the checkmark directly.
+            SetAutostart = enabled =>
+            {
+                actions.SetAutostart(enabled);
+                UpdateMenu();
+            },
+        };
+        tray.SetMenu(BuildMenu(recent, menuActions));
+    }
+
+    internal static IReadOnlyList<TrayMenuItem> BuildMenu(IReadOnlyList<ClipSummary> recent, TrayActions actions)
+    {
+        var items = new List<TrayMenuItem> { new("Open history in browser", actions.OpenHistory), TrayMenuItem.Separator };
 
         items.AddRange(recent.Count == 0
             ? [new TrayMenuItem("(history is empty)")]
-            : recent.Select(entry => new TrayMenuItem((entry.Pinned ? "📌 " : string.Empty) + entry.Title, () => copy(entry.Id))));
+            : recent.Select(entry => new TrayMenuItem(Label(entry), () => actions.Copy(entry.Id))));
 
+        var autostart = actions.IsAutostartEnabled();
         items.Add(TrayMenuItem.Separator);
-        items.Add(new TrayMenuItem("Quit", quit));
+        items.Add(new TrayMenuItem("Start at login", () => actions.SetAutostart(!autostart), IsChecked: autostart));
+        items.Add(new TrayMenuItem("Quit", actions.Quit));
         return items;
+    }
+
+    private static string Label(ClipSummary entry)
+    {
+        var title = entry.Title.ReplaceLineEndings(" ");
+        if (title.Length > MaxLabelLength)
+        {
+            title = title[..(MaxLabelLength - 1)] + "…";
+        }
+
+        return (entry.Pinned ? "📌 " : string.Empty) + title;
     }
 }
