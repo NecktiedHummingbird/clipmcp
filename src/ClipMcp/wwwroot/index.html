@@ -28,6 +28,7 @@
   .version { font-size: 12px; font-weight: normal; color: var(--muted); }
   .live { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
   .live.on { background: #2fb36b; }
+  .live.off { background: var(--danger); }
   #search { flex: 1 1 160px; min-width: 160px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
   select, .toggle { padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); max-width: 180px; text-overflow: ellipsis; }
   .toggle { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
@@ -165,7 +166,7 @@ const KIND_LABEL = { Text: "Txt", Html: "</>", Image: "Img" };
 const TEXTS = {
   en: {
     pageTitle: "clipmcp – clipboard history",
-    liveUpdates: "Live updates", hostVersion: "Version of the running host", search: "Search…  ( / )", history: "History",
+    liveUpdates: "Live updates", hostVersion: "Version of the running host", liveLost: "Live updates interrupted, reconnecting…", search: "Search…  ( / )", history: "History",
     allAgents: "All agents", allSessions: "All sessions", allKinds: "All kinds",
     kindText: "Text", kindHtml: "HTML", kindImage: "Image", pinnedOnly: "Pinned",
     deleteUnpinned: "Delete unpinned", deleteUnpinnedTitle: "Delete every entry that is not pinned",
@@ -201,7 +202,7 @@ const TEXTS = {
   },
   de: {
     pageTitle: "clipmcp – Zwischenablage-Verlauf",
-    liveUpdates: "Live-Aktualisierung", hostVersion: "Version des laufenden Hosts", search: "Suchen…  ( / )", history: "Verlauf",
+    liveUpdates: "Live-Aktualisierung", hostVersion: "Version des laufenden Hosts", liveLost: "Live-Aktualisierung unterbrochen, verbinde neu…", search: "Suchen…  ( / )", history: "Verlauf",
     allAgents: "Alle Agents", allSessions: "Alle Sessions", allKinds: "Alle Arten",
     kindText: "Text", kindHtml: "HTML", kindImage: "Bild", pinnedOnly: "Angepinnt",
     deleteUnpinned: "Ungepinnte löschen", deleteUnpinnedTitle: "Alle Einträge löschen, die nicht angepinnt sind",
@@ -643,13 +644,22 @@ async function loadVersion() {
 
 // ---------- live updates ----------
 
+/** Green while the event stream is open, red while it is lost (grey only before the first connect). */
+function setLive(connected) {
+  const live = $("live");
+  live.classList.toggle("on", connected);
+  live.classList.toggle("off", !connected);
+  live.dataset.i18nTitle = connected ? "liveUpdates" : "liveLost";
+  live.title = t(live.dataset.i18nTitle);
+}
+
 function connectEvents() {
   const events = new EventSource("/api/events");
   events.onopen = () => {
-    $("live").classList.add("on");
+    setLive(true);
     loadVersion(); // also after a reconnect: the host may have been restarted with a new version
   };
-  events.onerror = () => $("live").classList.remove("on"); // EventSource reconnects by itself
+  events.onerror = () => setLive(false); // EventSource reconnects by itself
   events.addEventListener("changed", () => refresh());
 }
 
