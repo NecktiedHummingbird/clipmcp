@@ -25,6 +25,7 @@
 
   header { display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   header h1 { font-size: 15px; margin: 0 8px 0 0; display: flex; align-items: center; gap: 6px; }
+  .version { font-size: 12px; font-weight: normal; color: var(--muted); }
   .live { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
   .live.on { background: #2fb36b; }
   #search { flex: 1 1 160px; min-width: 160px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
@@ -91,7 +92,7 @@
 </head>
 <body>
 <header>
-  <h1><span class="live" id="live" data-i18n-title="liveUpdates"></span>clipmcp</h1>
+  <h1><span class="live" id="live" data-i18n-title="liveUpdates"></span>clipmcp<span class="version" id="version" data-i18n-title="hostVersion"></span></h1>
   <input id="search" type="search" data-i18n-placeholder="search" autocomplete="off">
   <select id="agent"><option value="" data-i18n="allAgents"></option></select>
   <select id="session"><option value="" data-i18n="allSessions"></option></select>
@@ -164,7 +165,7 @@ const KIND_LABEL = { Text: "Txt", Html: "</>", Image: "Img" };
 const TEXTS = {
   en: {
     pageTitle: "clipmcp – clipboard history",
-    liveUpdates: "Live updates", search: "Search…  ( / )", history: "History",
+    liveUpdates: "Live updates", hostVersion: "Version of the running host", search: "Search…  ( / )", history: "History",
     allAgents: "All agents", allSessions: "All sessions", allKinds: "All kinds",
     kindText: "Text", kindHtml: "HTML", kindImage: "Image", pinnedOnly: "Pinned",
     deleteUnpinned: "Delete unpinned", deleteUnpinnedTitle: "Delete every entry that is not pinned",
@@ -200,7 +201,7 @@ const TEXTS = {
   },
   de: {
     pageTitle: "clipmcp – Zwischenablage-Verlauf",
-    liveUpdates: "Live-Aktualisierung", search: "Suchen…  ( / )", history: "Verlauf",
+    liveUpdates: "Live-Aktualisierung", hostVersion: "Version des laufenden Hosts", search: "Suchen…  ( / )", history: "Verlauf",
     allAgents: "Alle Agents", allSessions: "Alle Sessions", allKinds: "Alle Arten",
     kindText: "Text", kindHtml: "HTML", kindImage: "Bild", pinnedOnly: "Angepinnt",
     deleteUnpinned: "Ungepinnte löschen", deleteUnpinnedTitle: "Alle Einträge löschen, die nicht angepinnt sind",
@@ -632,11 +633,22 @@ async function refresh() {
   }
 }
 
+async function loadVersion() {
+  try {
+    $("version").textContent = "v" + (await api("GET", "/info")).version;
+  } catch {
+    // Not important enough for an error message; the next reconnect tries again.
+  }
+}
+
 // ---------- live updates ----------
 
 function connectEvents() {
   const events = new EventSource("/api/events");
-  events.onopen = () => $("live").classList.add("on");
+  events.onopen = () => {
+    $("live").classList.add("on");
+    loadVersion(); // also after a reconnect: the host may have been restarted with a new version
+  };
   events.onerror = () => $("live").classList.remove("on"); // EventSource reconnects by itself
   events.addEventListener("changed", () => refresh());
 }
