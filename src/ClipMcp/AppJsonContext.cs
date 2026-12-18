@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClipMcp.Configuration;
 using ClipMcp.Mcp;
@@ -30,4 +32,22 @@ namespace ClipMcp;
 [JsonSerializable(typeof(int))]
 [JsonSerializable(typeof(bool))]
 [JsonSerializable(typeof(string))]
-internal sealed partial class AppJsonContext : JsonSerializerContext;
+internal sealed partial class AppJsonContext : JsonSerializerContext
+{
+    /// <summary>
+    /// For MCP tool results: umlauts, emoji etc. stay readable instead of becoming \u00FC escapes,
+    /// which saves the agent tokens. The default (strict) encoder stays in use for the web UI,
+    /// where escaping HTML-sensitive characters matters.
+    /// </summary>
+    // Lazy: a static initializer would run before the generated Default instance exists.
+    public static JsonSerializerOptions McpOptions => LazyMcpOptions.Value;
+
+    private static readonly Lazy<JsonSerializerOptions> LazyMcpOptions = new(CreateMcpOptions);
+
+    private static JsonSerializerOptions CreateMcpOptions()
+    {
+        var options = new JsonSerializerOptions(Default.Options) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        options.MakeReadOnly();
+        return options;
+    }
+}

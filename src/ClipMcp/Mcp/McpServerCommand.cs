@@ -40,7 +40,7 @@ public static class McpServerCommand
                 options.ServerInstructions = Instructions;
             })
             .WithStdioServerTransport()
-            .WithTools<ClipboardTools>(AppJsonContext.Default.Options);
+            .WithTools<ClipboardTools>(AppJsonContext.McpOptions);
 
         await builder.Build().RunAsync();
         return 0;
