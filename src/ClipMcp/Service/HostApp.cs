@@ -63,7 +63,7 @@ public static class HostApp
             var isIpc = context.Request.Path.StartsWithSegments(IpcEndpoints.Prefix);
 
             // IPC only through the socket; browser traffic only through TCP and only from our own page.
-            if (viaSocket != isIpc || (!viaSocket && !IsAllowedBrowserRequest(context.Request, options.Port)))
+            if (viaSocket != isIpc || (!viaSocket && !IsAllowedBrowserRequest(context.Request, context.Connection.LocalPort)))
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
@@ -105,6 +105,7 @@ public static class HostApp
         }
     }
 
+    /// <param name="port">The port the request came in on: the page's own origin must name it.</param>
     private static bool IsAllowedBrowserRequest(HttpRequest request, int port)
     {
         var origin = request.Headers.Origin.Count > 0 ? request.Headers.Origin.ToString() : null;
