@@ -187,6 +187,37 @@ public sealed class HistoryStoreTests : IDisposable
     }
 
     [Fact]
+    public void Pins_and_unpins_several_entries_at_once()
+    {
+        var store = CreateStore();
+        var first = store.Add(Text("first"));
+        var second = store.Add(Text("second"));
+        var other = store.Add(Text("other"));
+
+        Assert.Equal(2, store.SetPinned([first.Id, second.Id, 9999], pinned: true));
+        Assert.Equal([second.Id, first.Id], store.List(new HistoryQuery { PinnedOnly = true }).Select(entry => entry.Id));
+
+        Assert.Equal(1, store.SetPinned([first.Id], pinned: false));
+        Assert.Equal([second.Id], store.List(new HistoryQuery { PinnedOnly = true }).Select(entry => entry.Id));
+        Assert.False(store.Get(other.Id)!.Pinned);
+    }
+
+    [Fact]
+    public void Deletes_several_entries_at_once_and_skips_unknown_ids()
+    {
+        var store = CreateStore();
+        var first = store.Add(Text("first"));
+        var image = store.Add(new NewClip { Title = "img", Kind = ClipKind.Image, Png = [9] });
+        var kept = store.Add(Text("kept"));
+
+        Assert.Equal(2, store.Delete([first.Id, image.Id, image.Id, 9999]));
+
+        Assert.Equal([kept.Id], store.List(new HistoryQuery()).Select(entry => entry.Id));
+        Assert.Null(store.GetImage(image.Id));
+        Assert.Equal(0, store.Delete([]));
+    }
+
+    [Fact]
     public void Deleted_entries_are_no_longer_found_by_search()
     {
         var store = CreateStore();

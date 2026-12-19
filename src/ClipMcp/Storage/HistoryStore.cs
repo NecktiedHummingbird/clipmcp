@@ -265,6 +265,57 @@ public sealed class HistoryStore
     public bool Delete(long id) =>
         Execute("DELETE FROM entries WHERE id = $id;", id, null) > 0;
 
+    /// <summary>Pins or unpins the given entries in one transaction (one change for the UI).</summary>
+    /// <returns>The number of entries found; ids that do not exist are skipped.</returns>
+    public int SetPinned(IReadOnlyCollection<long> ids, bool pinned)
+    {
+        var found = 0;
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE entries SET pinned = $value WHERE id = $id;";
+        command.Parameters.AddWithValue("$value", pinned ? 1 : 0);
+        var id = command.Parameters.Add("$id", SqliteType.Integer);
+        foreach (var value in ids.Distinct())
+        {
+            id.Value = value;
+            found += command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+        return found;
+    }
+
+    /// <summary>Deletes the given entries in one transaction (one change for the UI) and frees the space.</summary>
+    /// <returns>The number of deleted entries; ids that do not exist are skipped.</returns>
+    public int Delete(IReadOnlyCollection<long> ids)
+    {
+        var deleted = 0;
+        using (var connection = Open())
+        using (var transaction = connection.BeginTransaction())
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = "DELETE FROM entries WHERE id = $id;";
+            var id = command.Parameters.Add("$id", SqliteType.Integer);
+            foreach (var value in ids.Distinct())
+            {
+                id.Value = value;
+                deleted += command.ExecuteNonQuery();
+            }
+
+            transaction.Commit();
+        }
+
+        if (deleted > 0)
+        {
+            Compact();
+        }
+
+        return deleted;
+    }
+
     /// <summary>Deletes every entry, or every unpinned one, and frees the space.</summary>
     /// <returns>The number of deleted entries.</returns>
     public int DeleteAll(bool keepPinned)

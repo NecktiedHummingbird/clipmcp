@@ -18,6 +18,15 @@ public sealed record ErrorResponse(string Error);
 
 public sealed record DeleteAllResponse(int Deleted);
 
+/// <summary>Entries selected in the UI to delete at once.</summary>
+public sealed record DeleteEntriesRequest(IReadOnlyList<long> Ids);
+
+/// <summary>Entries selected in the UI to pin or unpin at once.</summary>
+public sealed record PinEntriesRequest(IReadOnlyList<long> Ids, bool Pinned);
+
+/// <summary>How many of the requested entries were found and changed.</summary>
+public sealed record ChangedResponse(int Changed);
+
 /// <summary>The settings page: effective values plus what the page needs to explain them.</summary>
 /// <param name="UiPort">Configured port; null = automatic.</param>
 /// <param name="CurrentPort">The port the UI runs on right now.</param>

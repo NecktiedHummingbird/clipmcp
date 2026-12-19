@@ -95,6 +95,32 @@ public sealed class HostIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Ui_deletes_selected_entries_only_from_its_own_origin()
+    {
+        var first = await _client.CopyAsync(new CopyRequest { Text = "one" }, _ct);
+        var second = await _client.CopyAsync(new CopyRequest { Text = "two" }, _ct);
+        var kept = await _client.CopyAsync(new CopyRequest { Text = "three" }, _ct);
+        var tcpAddress = _app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>()
+            .Features.Get<IServerAddressesFeature>()!.Addresses.First(a => a.StartsWith("http://127.0.0.1"));
+        using var tcp = new HttpClient { BaseAddress = new Uri(tcpAddress) };
+        var body = $$"""{"ids":[{{first.Id}},{{second.Id}}]}""";
+
+        HttpRequestMessage Delete(string origin) => new(HttpMethod.Post, "/api/entries/delete")
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            Headers = { { "Origin", origin } },
+        };
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await tcp.SendAsync(Delete("http://evil.example"), _ct)).StatusCode);
+        var response = await tcp.SendAsync(Delete(tcpAddress.TrimEnd('/')), _ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("\"deleted\":2", await response.Content.ReadAsStringAsync(_ct));
+        var listed = Assert.Single(await _client.ListAsync(null, 10, session: null, agent: null, pinnedOnly: false, _ct));
+        Assert.Equal(kept.Id, listed.Id);
+    }
+
+    [Fact]
     public async Task Ipc_is_not_reachable_over_tcp_and_ui_not_over_the_socket()
     {
         var tcpAddress = _app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>()

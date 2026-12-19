@@ -82,6 +82,13 @@ public static class UiEndpoints
         api.MapDelete("/entries/{id:long}", Results<NoContent, NotFound> (ClipService service, long id) =>
             service.Store.Delete(id) ? TypedResults.NoContent() : TypedResults.NotFound());
 
+        api.MapPost("/entries/pin", (ClipService service, PinEntriesRequest request) =>
+            new ChangedResponse(service.Store.SetPinned(request.Ids, request.Pinned)));
+
+        // The entries selected in the list. POST, because a DELETE body is not reliably supported.
+        api.MapPost("/entries/delete", (ClipService service, DeleteEntriesRequest request) =>
+            new DeleteAllResponse(service.Store.Delete(request.Ids)));
+
         // Bulk delete: everything, or with unpinnedOnly=true everything except pinned entries.
         // Ignores the UI filters on purpose: "all" means the whole history.
         api.MapDelete("/entries", (ClipService service, bool? unpinnedOnly) =>
