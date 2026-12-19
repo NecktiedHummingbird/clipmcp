@@ -116,7 +116,9 @@ public static class UiEndpoints
     {
         // Sent right away: the response (and so the browser's "open" event) only goes out with the
         // first event. The UI uses "open" for the live indicator and to read the host version.
-        yield return new SseItem<string>("1", "ready");
+        // The retry field tells the browser to reconnect after 1 s instead of its default (Firefox 5 s);
+        // the host is local, so trying more often costs nothing.
+        yield return new SseItem<string>("1", "ready") { ReconnectionInterval = TimeSpan.FromSeconds(1) };
 
         while (true)
         {
