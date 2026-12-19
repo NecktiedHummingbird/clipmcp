@@ -48,6 +48,15 @@
   .item { padding: 9px 14px; border-bottom: 1px solid var(--border); cursor: pointer; display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 8px; align-items: center; }
   .item:hover { background: var(--hover); }
   .item.selected { background: var(--selected); }
+  .item.checked { background: var(--selected); box-shadow: inset 3px 0 var(--accent); }
+  /* Selection mode ("Select" in the header): a checkbox column left of the kind badge. */
+  .pick { display: none; grid-row: span 2; width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--accent); }
+  main.selecting .pick { display: block; }
+  main.selecting .item { grid-template-columns: 18px 28px 1fr auto; }
+  main.selecting .item .preview, main.selecting .item .thumb { grid-column: 3 / 5; }
+  #selection { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  #selection .count { font-weight: 600; margin-right: auto; }
+  #selection .btn { padding: 4px 10px; }
   .kind { grid-row: span 2; width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--code-bg); color: var(--muted); }
   .item .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item .time { color: var(--muted); font-size: 12px; white-space: nowrap; }
@@ -113,6 +122,7 @@
   </select>
   <label class="toggle"><input type="checkbox" id="pinned"> <span data-i18n="pinnedOnly"></span></label>
   <div class="bulk">
+    <button class="btn" id="select-mode" aria-pressed="false" data-i18n="select" data-i18n-title="selectTitle"></button>
     <button class="btn danger" id="delete-unpinned" data-i18n="deleteUnpinned" data-i18n-title="deleteUnpinnedTitle"></button>
     <button class="btn danger" id="delete-all" data-i18n="deleteAll" data-i18n-title="deleteAllTitle"></button>
     <button class="btn" id="open-settings">⚙ <span data-i18n="settings"></span></button>
@@ -170,7 +180,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { entries: [], nextCursor: null, selectedId: null, selected: null, htmlTab: "rendered" };
+const state = { entries: [], nextCursor: null, selectedId: null, selected: null, htmlTab: "rendered", selecting: false, checked: new Set(), anchorId: null };
 const KIND_LABEL = { Text: "Txt", Html: "</>", Image: "Img" };
 
 // ---------- languages ----------
@@ -194,6 +204,11 @@ const TEXTS = {
     htmlPreview: "HTML preview", rendered: "Rendered", source: "Source", plainTextFallback: "Plain-text fallback",
     copied: "Copied to clipboard", copyFailed: "Copy failed: {error}",
     pinFailed: "Could not change the pin: {error}",
+    select: "Select", selectDone: "Done", selectTitle: "Select several entries to pin or delete them",
+    selectedCount: "{count} selected", selectAllShown: "Select all shown", selectNone: "Select none", selectEntry: "Select entry",
+    pinSelected: "Pin", unpinSelected: "Unpin", deleteSelected: "Delete",
+    confirmDeleteMany: "Delete {count} entries?", confirmDeleteManyPinned: "{count} of them are pinned.",
+    pinnedMany: "Pinned {count} entries", unpinnedMany: "Unpinned {count} entries",
     renameSession: "Rename session", renameSessionPrompt: "Name of the session (empty: name given by the agent or automatic):",
     sessionRenamed: "Session renamed", renameFailed: "Could not rename the session: {error}",
     confirmDelete: "Delete “{title}”?", deleted: "Deleted", deleteFailed: "Could not delete: {error}",
@@ -230,6 +245,11 @@ const TEXTS = {
     htmlPreview: "HTML-Vorschau", rendered: "Gerendert", source: "Quelltext", plainTextFallback: "Text-Fallback",
     copied: "In die Zwischenablage kopiert", copyFailed: "Kopieren fehlgeschlagen: {error}",
     pinFailed: "Anpinnen konnte nicht geändert werden: {error}",
+    select: "Auswählen", selectDone: "Fertig", selectTitle: "Mehrere Einträge auswählen, um sie anzupinnen oder zu löschen",
+    selectedCount: "{count} ausgewählt", selectAllShown: "Alle angezeigten auswählen", selectNone: "Keine auswählen", selectEntry: "Eintrag auswählen",
+    pinSelected: "Anpinnen", unpinSelected: "Lösen", deleteSelected: "Löschen",
+    confirmDeleteMany: "{count} Einträge löschen?", confirmDeleteManyPinned: "Davon sind {count} angepinnt.",
+    pinnedMany: "{count} Einträge angepinnt", unpinnedMany: "{count} Einträge gelöst",
     renameSession: "Session umbenennen", renameSessionPrompt: "Name der Session (leer: Name vom Agent oder automatisch):",
     sessionRenamed: "Session umbenannt", renameFailed: "Session konnte nicht umbenannt werden: {error}",
     confirmDelete: "„{title}“ löschen?", deleted: "Gelöscht", deleteFailed: "Löschen fehlgeschlagen: {error}",
@@ -370,18 +390,29 @@ function renderList() {
   const list = $("list");
   list.replaceChildren();
 
+  // Only what is shown can stay selected: entries gone or hidden by a filter drop out.
+  const shown = new Set(state.entries.map((entry) => entry.id));
+  for (const id of state.checked) if (!shown.has(id)) state.checked.delete(id);
+  $("main").classList.toggle("selecting", state.selecting);
+  if (state.selecting) list.append(selectionBar());
+
   if (state.entries.length === 0) {
     list.append(el("div", { class: "empty" }, currentFilter().toString() ? t("noMatches") : t("emptyHistory")));
     return;
   }
 
   for (const entry of state.entries) {
+    const checked = state.checked.has(entry.id);
     list.append(el("div", {
-        class: "item" + (entry.id === state.selectedId ? " selected" : ""),
+        class: "item" + (entry.id === state.selectedId ? " selected" : "") + (checked ? " checked" : ""),
         "data-id": entry.id,
-        onclick: () => select(entry.id),
-        ondblclick: () => copyEntry(entry.id),
+        onmousedown: (event) => { if (event.shiftKey) event.preventDefault(); }, // no text selection on Shift+click
+        onclick: (event) => clickItem(entry.id, event),
+        ondblclick: () => { if (!state.selecting) copyEntry(entry.id); },
       },
+      // No focus on click: the list keeps its arrow-key navigation.
+      el("input", { type: "checkbox", class: "pick", checked, tabindex: "-1", "aria-label": t("selectEntry"),
+        onmousedown: (event) => event.preventDefault() }),
       el("div", { class: "kind", title: entry.kind }, KIND_LABEL[entry.kind] ?? "?"),
       el("div", { class: "title", title: entry.title }, entry.pinned ? el("span", { class: "pin" }, "📌 ") : null, entry.title),
       el("div", { class: "time", title: formatDate(entry.createdAt), "data-time": entry.createdAt }, relativeTime(entry.createdAt)),
@@ -393,6 +424,102 @@ function renderList() {
 
   if (state.nextCursor) {
     list.append(el("button", { id: "more", class: "btn", onclick: () => loadEntries({ append: true }) }, t("loadMore")));
+  }
+}
+
+// ---------- selection of several entries ----------
+
+/** Turns the selection mode on or off; leaving it drops the selection. */
+function setSelecting(on) {
+  state.selecting = on;
+  if (!on) state.checked.clear();
+  const button = $("select-mode");
+  button.dataset.i18n = on ? "selectDone" : "select";
+  button.textContent = t(button.dataset.i18n);
+  button.setAttribute("aria-pressed", String(on));
+  button.classList.toggle("primary", on);
+  renderList();
+}
+
+/** In selection mode a click (Shift+click: a range) checks entries; otherwise it opens the entry. */
+function clickItem(id, event) {
+  if (!state.selecting) {
+    state.anchorId = id;
+    select(id);
+  } else if (event.shiftKey && state.anchorId !== null) {
+    checkRange(state.anchorId, id);
+  } else {
+    toggleChecked(id);
+  }
+}
+
+function toggleChecked(id) {
+  if (!state.checked.delete(id)) state.checked.add(id);
+  state.anchorId = id;
+  renderList();
+}
+
+function checkRange(fromId, toId) {
+  const from = state.entries.findIndex((entry) => entry.id === fromId);
+  const to = state.entries.findIndex((entry) => entry.id === toId);
+  if (from < 0 || to < 0) return toggleChecked(toId);
+  for (const entry of state.entries.slice(Math.min(from, to), Math.max(from, to) + 1)) state.checked.add(entry.id);
+  renderList();
+}
+
+function checkedEntries() {
+  return state.entries.filter((entry) => state.checked.has(entry.id));
+}
+
+function selectionBar() {
+  const entries = checkedEntries();
+  const none = entries.length === 0;
+  const allPinned = !none && entries.every((entry) => entry.pinned);
+  const all = !none && entries.length === state.entries.length;
+  return el("div", { id: "selection", role: "toolbar" },
+    el("span", { class: "count" }, t("selectedCount", { count: entries.length })),
+    el("button", { class: "btn", onclick: () => {
+      if (all) state.checked.clear(); else state.entries.forEach((entry) => state.checked.add(entry.id));
+      renderList();
+    } }, all ? t("selectNone") : t("selectAllShown")),
+    el("button", { class: "btn", disabled: none, onclick: () => pinChecked(!allPinned) }, allPinned ? t("unpinSelected") : t("pinSelected")),
+    el("button", { class: "btn danger", disabled: none, onclick: deleteChecked }, t("deleteSelected")));
+}
+
+async function pinChecked(pinned) {
+  const ids = [...state.checked];
+  try {
+    const result = await api("POST", "/entries/pin", { ids, pinned });
+    setSelecting(false);
+    await refresh();
+    toast(t(pinned ? "pinnedMany" : "unpinnedMany", { count: result.changed }));
+  } catch (error) {
+    toast(t("pinFailed", { error: error.message }), true);
+  }
+}
+
+/** One confirmation for all; it names how many of them are pinned. */
+async function deleteChecked() {
+  const entries = checkedEntries();
+  if (entries.length === 0) return;
+  const pinned = entries.filter((entry) => entry.pinned).length;
+  const question = entries.length === 1
+    ? t("confirmDelete", { title: entries[0].title })
+    : t("confirmDeleteMany", { count: entries.length }) + (pinned ? " " + t("confirmDeleteManyPinned", { count: pinned }) : "");
+  if (!confirm(question)) return;
+  try {
+    const ids = entries.map((entry) => entry.id);
+    const result = await api("POST", "/entries/delete", { ids });
+    if (ids.includes(state.selectedId)) {
+      state.selectedId = null;
+      state.selected = null;
+      renderDetail();
+    }
+    setSelecting(false);
+    await refresh();
+    toast(t(result.deleted === 1 ? "deletedOne" : "deletedMany", { count: result.deleted }));
+  } catch (error) {
+    toast(t("deleteFailed", { error: error.message }), true);
   }
 }
 
@@ -741,6 +868,10 @@ document.addEventListener("keydown", (event) => {
     $("search").focus();
     return;
   }
+  if (event.key === "Escape" && state.selecting && document.activeElement !== $("search")) {
+    setSelecting(false);
+    return;
+  }
   if (event.key === "Escape" && document.activeElement === $("search")) {
     $("search").value = "";
     $("search").blur();
@@ -759,12 +890,15 @@ document.addEventListener("keydown", (event) => {
     copyEntry(state.selectedId);
   } else if (!inInput && (event.key === "p" || event.key === "P") && state.selected) {
     togglePin(state.selected);
+  } else if (!inInput && event.key === "Delete" && state.selecting) {
+    deleteChecked();
   } else if (!inInput && event.key === "Delete" && state.selected) {
     deleteEntry(state.selected);
   }
 });
 
 $("update-reload").addEventListener("click", () => location.reload());
+$("select-mode").addEventListener("click", () => setSelecting(!state.selecting));
 
 // ---------- split between list and detail ----------
 
