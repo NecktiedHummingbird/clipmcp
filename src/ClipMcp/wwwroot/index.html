@@ -676,15 +676,42 @@ function setLive(connected) {
   live.title = t(live.dataset.i18nTitle);
 }
 
+let events = null;
+let everConnected = false;
+let retryTimer = 0;
+let retryDelay = 1000;
+
 function connectEvents() {
-  const events = new EventSource("/api/events");
+  clearTimeout(retryTimer);
+  events?.close();
+  events = new EventSource("/api/events");
   events.onopen = () => {
     setLive(true);
+    retryDelay = 1000;
     loadVersion(); // also after a reconnect: the host may have been restarted with a new version
+    if (everConnected) refresh(); // changes made while the stream was down sent no event
+    everConnected = true;
   };
-  events.onerror = () => setLive(false); // EventSource reconnects by itself
+  events.onerror = () => {
+    setLive(false);
+    // While "connecting", the browser retries by itself. Once "closed" (seen after the laptop
+    // woke from standby) it never does, so the page has to start a new stream itself.
+    if (events.readyState === EventSource.CLOSED) {
+      retryTimer = setTimeout(connectEvents, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 30_000);
+    }
+  };
   events.addEventListener("changed", () => refresh());
 }
+
+/** Back online or visible again (e.g. after standby): reconnect now instead of waiting. */
+function reconnectIfClosed() {
+  if (events?.readyState === EventSource.CLOSED) connectEvents();
+}
+window.addEventListener("online", reconnectIfClosed);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") reconnectIfClosed();
+});
 
 // ---------- input ----------
 
