@@ -100,6 +100,7 @@
   .field small { color: var(--muted); }
   .field.locked small.env { color: var(--danger); }
   .check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .check[hidden] { display: none; }
   .notice { background: var(--selected); border-radius: var(--radius); padding: 8px 10px; }
   .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
   .config-path { color: var(--muted); font-size: 12px; word-break: break-all; }
@@ -180,6 +181,7 @@
       </select>
       <small data-i18n="languageHint"></small>
     </label>
+    <label class="check" data-setting="notifications" id="notifications-field"><input type="checkbox" id="set-notifications"> <span data-i18n="notifyOnCopy"></span></label>
     <label class="check"><input type="checkbox" id="set-autostart"> <span data-i18n="startAtLogin"></span></label>
     <div class="notice" id="restart-notice" data-i18n="restartNotice" hidden></div>
     <div class="config-path" id="config-path"></div>
@@ -231,6 +233,7 @@ const TEXTS = {
     deletedOne: "Deleted 1 entry", deletedMany: "Deleted {count} entries",
     historySize: "History size",
     historySizeHint: "Unpinned entries kept; older ones are removed. Pinned entries are always kept.",
+    notifyOnCopy: "Notify me when an agent copies something",
     emptySessions: "Forget empty sessions", emptySessionsHint: "A session whose entries are all deleted is forgotten after this time, including a name you gave it. Until then, new copies in it keep the name.",
     emptyRightAway: "Right away", emptyOneDay: "After 1 day", emptyOneWeek: "After 1 week", emptyOneMonth: "After 1 month",
     emptyThreeMonths: "After 3 months", emptySixMonths: "After 6 months", emptyOneYear: "After 1 year", emptyNever: "Never", emptyDays: "After {count} days",
@@ -275,6 +278,7 @@ const TEXTS = {
     deletedOne: "1 Eintrag gelöscht", deletedMany: "{count} Einträge gelöscht",
     historySize: "Größe des Verlaufs",
     historySizeHint: "So viele ungepinnte Einträge werden behalten, ältere entfernt. Angepinnte bleiben immer.",
+    notifyOnCopy: "Benachrichtigen, wenn ein Agent etwas kopiert",
     emptySessions: "Leere Sessions vergessen", emptySessionsHint: "Eine Session, deren Einträge alle gelöscht sind, wird nach dieser Zeit vergessen, samt einem von dir vergebenen Namen. Bis dahin behalten neue Kopien darin den Namen.",
     emptyRightAway: "Sofort", emptyOneDay: "Nach 1 Tag", emptyOneWeek: "Nach 1 Woche", emptyOneMonth: "Nach 1 Monat",
     emptyThreeMonths: "Nach 3 Monaten", emptySixMonths: "Nach 6 Monaten", emptyOneYear: "Nach 1 Jahr", emptyNever: "Nie", emptyDays: "Nach {count} Tagen",
@@ -697,6 +701,7 @@ async function deleteAll(unpinnedOnly) {
 const ENVIRONMENT_VARIABLE = {
   maxEntries: "CLIPMCP_MAX_ENTRIES", maxEntryBytes: "CLIPMCP_MAX_ENTRY_BYTES",
   uiPort: "CLIPMCP_UI_PORT", language: "CLIPMCP_LANGUAGE", emptySessionDays: "CLIPMCP_EMPTY_SESSION_DAYS",
+  notifications: "CLIPMCP_NOTIFICATIONS",
 };
 const MB = 1024 * 1024;
 
@@ -717,6 +722,8 @@ function showSettings(settings) {
   $("set-language").value = settings.language ?? "";
   showEmptySessionDays(settings.emptySessionDays);
   $("set-autostart").checked = settings.autostart;
+  $("set-notifications").checked = settings.notifications;
+  $("notifications-field").hidden = !settings.notificationsAvailable;
   $("port-hint").textContent = t("portHint", { port: settings.currentPort });
   $("restart-notice").hidden = !settings.restartRequired;
   $("config-path").textContent = t("savedIn", { path: settings.configPath });
@@ -769,6 +776,7 @@ function readSettingsForm() {
     language: $("set-language").value || null,
     autostart: $("set-autostart").checked,
     emptySessionDays: Number($("set-empty-sessions").value),
+    notifications: $("set-notifications").checked,
   };
 }
 
@@ -995,10 +1003,29 @@ setInterval(() => {
 api("GET", "/settings")
   .then((settings) => applyLanguage(settings.language), () => applyLanguage(null))
   .finally(() => {
-    refresh();
+    const loaded = refresh();
     connectEvents();
-    if (location.hash === "#settings") openSettings(); // direct link to the settings, e.g. from the tray
+    loaded.finally(openFromHash);
   });
+
+/**
+ * Direct links: #settings (from the tray) opens the settings, #entry=<id> (a click on a
+ * notification) selects that entry. The entry link is removed again, so a reload starts plainly.
+ */
+function openFromHash() {
+  if (location.hash === "#settings") {
+    if (!$("settings").open) openSettings();
+    return;
+  }
+
+  const entry = /^#entry=(\d+)$/.exec(location.hash);
+  if (entry) {
+    history.replaceState(null, "", location.pathname);
+    select(Number(entry[1]));
+  }
+}
+
+window.addEventListener("hashchange", openFromHash);
 </script>
 </body>
 </html>
