@@ -1,6 +1,5 @@
 using ClipMcp.Model;
 using ClipMcp.Notifications;
-using ClipMcp.Notifications.Linux;
 
 namespace ClipMcp.Tests.Notifications;
 
@@ -95,7 +94,7 @@ public sealed class CopyNotificationsTests
 
     [Fact]
     public void Linux_bodies_escape_markup() =>
-        Assert.Equal("a &lt;b&gt; &amp; c", FreedesktopNotifier.EscapeMarkup("a <b> & c"));
+        Assert.Equal("a &lt;b&gt; &amp; c", NotificationMarkup.Escape("a <b> & c"));
 
     private sealed class RecordingNotifier(List<DesktopNotification> shown) : IDesktopNotifier
     {

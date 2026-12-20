@@ -97,7 +97,7 @@ public sealed class FreedesktopNotifier(Action<DesktopNotification> onClick) : I
         writer.WriteUInt32(replaces);               // replaces_id: 0 = a new notification
         writer.WriteString(string.Empty);           // app_icon: we send pixels as image-data instead
         writer.WriteString(notification.Summary);
-        writer.WriteString(EscapeMarkup(notification.Body));
+        writer.WriteString(NotificationMarkup.Escape(notification.Body));
 
         var actions = writer.WriteArrayStart(DBusType.String);
         writer.WriteString(DefaultAction);
@@ -165,8 +165,4 @@ public sealed class FreedesktopNotifier(Action<DesktopNotification> onClick) : I
             Console.Error.WriteLine($"Notification action failed: {ex.Message}");
         }
     }
-
-    /// <summary>Bodies may be read as a small markup subset (KDE, GNOME); show the text as it is.</summary>
-    internal static string EscapeMarkup(string text) =>
-        text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 }
