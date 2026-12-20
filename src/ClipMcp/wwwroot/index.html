@@ -152,6 +152,20 @@
       <input type="number" id="set-max-size" min="0.0625" max="1024" step="any" required>
       <small data-i18n="sizeLimitHint"></small>
     </label>
+    <label class="field" data-setting="emptySessionDays">
+      <span data-i18n="emptySessions"></span>
+      <select id="set-empty-sessions">
+        <option value="0" data-i18n="emptyRightAway"></option>
+        <option value="1" data-i18n="emptyOneDay"></option>
+        <option value="7" data-i18n="emptyOneWeek"></option>
+        <option value="30" data-i18n="emptyOneMonth"></option>
+        <option value="90" data-i18n="emptyThreeMonths"></option>
+        <option value="180" data-i18n="emptySixMonths"></option>
+        <option value="365" data-i18n="emptyOneYear"></option>
+        <option value="-1" data-i18n="emptyNever"></option>
+      </select>
+      <small data-i18n="emptySessionsHint"></small>
+    </label>
     <label class="field" data-setting="uiPort">
       <span data-i18n="port"></span>
       <input type="number" id="set-port" min="1024" max="65535" step="1" data-i18n-placeholder="automaticLower">
@@ -217,6 +231,9 @@ const TEXTS = {
     deletedOne: "Deleted 1 entry", deletedMany: "Deleted {count} entries",
     historySize: "History size",
     historySizeHint: "Unpinned entries kept; older ones are removed. Pinned entries are always kept.",
+    emptySessions: "Forget empty sessions", emptySessionsHint: "A session whose entries are all deleted is forgotten after this time, including a name you gave it. Until then, new copies in it keep the name.",
+    emptyRightAway: "Right away", emptyOneDay: "After 1 day", emptyOneWeek: "After 1 week", emptyOneMonth: "After 1 month",
+    emptyThreeMonths: "After 3 months", emptySixMonths: "After 6 months", emptyOneYear: "After 1 year", emptyNever: "Never", emptyDays: "After {count} days",
     sizeLimit: "Size limit per entry (MB)", sizeLimitHint: "Larger texts and images are rejected.",
     port: "Port of this page", automaticLower: "automatic",
     portHint: "Empty: automatic. Currently running on port {port}.",
@@ -258,6 +275,9 @@ const TEXTS = {
     deletedOne: "1 Eintrag gelöscht", deletedMany: "{count} Einträge gelöscht",
     historySize: "Größe des Verlaufs",
     historySizeHint: "So viele ungepinnte Einträge werden behalten, ältere entfernt. Angepinnte bleiben immer.",
+    emptySessions: "Leere Sessions vergessen", emptySessionsHint: "Eine Session, deren Einträge alle gelöscht sind, wird nach dieser Zeit vergessen, samt einem von dir vergebenen Namen. Bis dahin behalten neue Kopien darin den Namen.",
+    emptyRightAway: "Sofort", emptyOneDay: "Nach 1 Tag", emptyOneWeek: "Nach 1 Woche", emptyOneMonth: "Nach 1 Monat",
+    emptyThreeMonths: "Nach 3 Monaten", emptySixMonths: "Nach 6 Monaten", emptyOneYear: "Nach 1 Jahr", emptyNever: "Nie", emptyDays: "Nach {count} Tagen",
     sizeLimit: "Maximale Größe pro Eintrag (MB)", sizeLimitHint: "Größere Texte und Bilder werden abgelehnt.",
     port: "Port dieser Seite", automaticLower: "automatisch",
     portHint: "Leer: automatisch. Läuft gerade auf Port {port}.",
@@ -676,15 +696,26 @@ async function deleteAll(unpinnedOnly) {
 
 const ENVIRONMENT_VARIABLE = {
   maxEntries: "CLIPMCP_MAX_ENTRIES", maxEntryBytes: "CLIPMCP_MAX_ENTRY_BYTES",
-  uiPort: "CLIPMCP_UI_PORT", language: "CLIPMCP_LANGUAGE",
+  uiPort: "CLIPMCP_UI_PORT", language: "CLIPMCP_LANGUAGE", emptySessionDays: "CLIPMCP_EMPTY_SESSION_DAYS",
 };
 const MB = 1024 * 1024;
+
+/** Selects the value; a number of days from config.json that the list does not offer is added to it. */
+function showEmptySessionDays(days) {
+  const select = $("set-empty-sessions");
+  select.querySelector("option.custom")?.remove();
+  if (![...select.options].some((option) => Number(option.value) === days)) {
+    select.append(el("option", { value: days, class: "custom" }, t("emptyDays", { count: days })));
+  }
+  select.value = String(days);
+}
 
 function showSettings(settings) {
   $("set-max-entries").value = settings.maxEntries;
   $("set-max-size").value = +(settings.maxEntryBytes / MB).toFixed(4);
   $("set-port").value = settings.uiPort ?? "";
   $("set-language").value = settings.language ?? "";
+  showEmptySessionDays(settings.emptySessionDays);
   $("set-autostart").checked = settings.autostart;
   $("port-hint").textContent = t("portHint", { port: settings.currentPort });
   $("restart-notice").hidden = !settings.restartRequired;
@@ -737,6 +768,7 @@ function readSettingsForm() {
     uiPort: port,
     language: $("set-language").value || null,
     autostart: $("set-autostart").checked,
+    emptySessionDays: Number($("set-empty-sessions").value),
   };
 }
 
