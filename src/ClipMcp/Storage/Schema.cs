@@ -3,7 +3,7 @@ namespace ClipMcp.Storage;
 /// <summary>SQL schema of the history database. Bump <see cref="Version"/> and add a migration when changing it.</summary>
 internal static class Schema
 {
-    public const int Version = 2;
+    public const int Version = 3;
 
     public const string CreateV1 = """
         CREATE TABLE IF NOT EXISTS entries (
@@ -64,6 +64,14 @@ internal static class Schema
             agent_name  TEXT,
             user_name   TEXT
         );
+        """;
+
+    /// <summary>
+    /// When a session lost its last entry (unix milliseconds), or null while it has entries.
+    /// Sessions empty for longer than the configured time are removed (<c>HistoryStore.SweepEmptySessions</c>).
+    /// </summary>
+    public const string CreateV3 = """
+        ALTER TABLE sessions ADD COLUMN empty_since INTEGER;
         """;
 
     /// <summary>SQL expression for the name shown for session row alias <c>s</c>.</summary>

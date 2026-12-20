@@ -288,6 +288,55 @@ public sealed class HistoryStoreTests : IDisposable
     }
 
     [Fact]
+    public void Empty_sessions_are_removed_right_away_with_zero_retention()
+    {
+        var store = CreateStore();
+        store.EmptySessionRetention = TimeSpan.Zero;
+        var entry = store.Add(Text("a", session: "s1"));
+
+        store.Delete(entry.Id);
+
+        Assert.False(store.RenameSession("s1", "gone")); // no row left to rename
+    }
+
+    [Fact]
+    public void Empty_sessions_are_kept_forever_without_retention()
+    {
+        var store = CreateStore();
+        var first = store.Add(Text("a", session: "s1"));
+        store.RenameSession("s1", "My name");
+
+        store.DeleteAll(keepPinned: false);
+        store.SweepEmptySessions();
+        var later = store.Add(Text("b", session: "s1"));
+
+        Assert.Equal("My name", later.SessionName);
+        Assert.NotEqual(first.Id, later.Id);
+    }
+
+    [Fact]
+    public void Empty_sessions_are_removed_after_the_retention_unless_used_again()
+    {
+        var time = new ManualTime(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
+        var store = CreateStore(time: time);
+        store.EmptySessionRetention = TimeSpan.FromDays(7);
+        store.Delete(store.Add(Text("a", session: "kept")).Id);
+        store.Delete([store.Add(Text("b", session: "expires")).Id]);
+        store.RenameSession("kept", "Kept");
+
+        time.Now = time.Now.AddDays(6);
+        store.Add(Text("c", session: "kept")); // used again: no longer empty
+        store.SweepEmptySessions();
+        Assert.True(store.RenameSession("expires", "still there"));
+
+        time.Now = time.Now.AddDays(2); // 8 days after "expires" became empty
+        store.SweepEmptySessions();
+
+        Assert.False(store.RenameSession("expires", "gone"));
+        Assert.Equal("Kept", Assert.Single(store.GetFacets().Sessions).Name);
+    }
+
+    [Fact]
     public void Sessions_get_an_automatic_name_from_folder_and_time()
     {
         var store = CreateStore();
@@ -354,9 +403,34 @@ public sealed class HistoryStoreTests : IDisposable
     }
 
     [Fact]
-    public void Deleting_all_entries_forgets_their_sessions()
+    public void Migration_from_version_2_keeps_sessions_and_tracks_empty_ones()
+    {
+        var path = Path.Combine(_dir, "history.db");
+        using (var connection = new SqliteConnection($"Data Source={path}"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = Schema.CreateV1 + Schema.CreateV2 + """
+                INSERT INTO sessions (id, auto_name, user_name) VALUES ('s-old', 'auto', 'Mine');
+                PRAGMA user_version = 2;
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        SqliteConnection.ClearAllPools();
+        var store = CreateStore();
+
+        Assert.Equal("Mine", store.Add(Text("new", session: "s-old")).SessionName);
+        store.EmptySessionRetention = TimeSpan.Zero;
+        store.DeleteAll(keepPinned: false);
+        Assert.False(store.RenameSession("s-old", "gone"));
+    }
+
+    [Fact]
+    public void Deleting_all_entries_forgets_their_sessions_with_zero_retention()
     {
         var store = CreateStore();
+        store.EmptySessionRetention = TimeSpan.Zero;
         store.Add(Text("a", session: "s1") with { SessionName = "x" });
 
         store.DeleteAll(keepPinned: false);

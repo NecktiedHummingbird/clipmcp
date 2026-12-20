@@ -39,11 +39,28 @@ public sealed class HistoryStore
     /// <summary>Unpinned entries kept; can be changed while running (call <see cref="Prune()"/> after lowering it).</summary>
     public int MaxEntries { get; set; }
 
+    /// <summary>
+    /// How long a session without entries keeps its row (and so a name the user gave it, should the
+    /// agent copy again in it): <see cref="TimeSpan.Zero"/> removes it right away, null never.
+    /// </summary>
+    public TimeSpan? EmptySessionRetention { get; set; }
+
     /// <summary>Removes the oldest unpinned entries beyond <see cref="MaxEntries"/>.</summary>
     public void Prune()
     {
         using var connection = Open();
         Prune(connection);
+        SweepEmptySessions(connection);
+    }
+
+    /// <summary>
+    /// Notes when sessions lost their last entry and removes those empty for longer than
+    /// <see cref="EmptySessionRetention"/>. Runs after every deletion and periodically in the host.
+    /// </summary>
+    public void SweepEmptySessions()
+    {
+        using var connection = Open();
+        SweepEmptySessions(connection);
     }
 
     public ClipEntry Add(NewClip clip)
@@ -90,6 +107,7 @@ public sealed class HistoryStore
         }
 
         Prune(connection);
+        SweepEmptySessions(connection);
         transaction.Commit();
 
         return Get(id)!;
@@ -262,8 +280,20 @@ public sealed class HistoryStore
     public bool MarkUsed(long id) =>
         Execute("UPDATE entries SET last_used_at = $value WHERE id = $id;", id, _time.GetUtcNow().ToUnixTimeMilliseconds()) > 0;
 
-    public bool Delete(long id) =>
-        Execute("DELETE FROM entries WHERE id = $id;", id, null) > 0;
+    public bool Delete(long id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM entries WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id);
+        var deleted = command.ExecuteNonQuery() > 0;
+        if (deleted)
+        {
+            SweepEmptySessions(connection);
+        }
+
+        return deleted;
+    }
 
     /// <summary>Pins or unpins the given entries in one transaction (one change for the UI).</summary>
     /// <returns>The number of entries found; ids that do not exist are skipped.</returns>
@@ -305,6 +335,7 @@ public sealed class HistoryStore
                 deleted += command.ExecuteNonQuery();
             }
 
+            SweepEmptySessions(connection);
             transaction.Commit();
         }
 
@@ -326,8 +357,7 @@ public sealed class HistoryStore
         {
             command.CommandText = keepPinned ? "DELETE FROM entries WHERE pinned = 0;" : "DELETE FROM entries;";
             deleted = command.ExecuteNonQuery();
-            command.CommandText = "DELETE FROM sessions WHERE id NOT IN (SELECT session FROM entries WHERE session IS NOT NULL);";
-            command.ExecuteNonQuery();
+            SweepEmptySessions(connection);
         }
 
         if (deleted > 0)
@@ -431,7 +461,16 @@ public sealed class HistoryStore
         if (version < 2)
         {
             Execute(connection, Schema.CreateV2);
-            BackfillSessions(connection);
+        }
+
+        if (version < 3)
+        {
+            Execute(connection, Schema.CreateV3);
+        }
+
+        if (version < 2)
+        {
+            BackfillSessions(connection); // writes sessions rows, so after the last column was added
         }
 
         Execute(connection, $"PRAGMA user_version = {Schema.Version};");
@@ -457,13 +496,30 @@ public sealed class HistoryStore
         command.ExecuteNonQuery();
     }
 
+    private void SweepEmptySessions(SqliteConnection connection)
+    {
+        const string isEmpty = "NOT EXISTS (SELECT 1 FROM entries e WHERE e.session = sessions.id)";
+        var now = _time.GetUtcNow().ToUnixTimeMilliseconds();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"UPDATE sessions SET empty_since = $now WHERE empty_since IS NULL AND {isEmpty};";
+        command.Parameters.AddWithValue("$now", now);
+        command.ExecuteNonQuery();
+
+        if (EmptySessionRetention is { } retention)
+        {
+            command.CommandText = $"DELETE FROM sessions WHERE empty_since <= $cutoff AND {isEmpty};";
+            command.Parameters.AddWithValue("$cutoff", now - (long)retention.TotalMilliseconds);
+            command.ExecuteNonQuery();
+        }
+    }
+
     /// <summary>Makes sure the session has a row (with its automatic name) and stores the agent's name.</summary>
     private void RecordSession(SqliteConnection connection, string session, string? agentName, string? workingDirectory, DateTimeOffset time)
     {
         using var command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO sessions (id, auto_name, agent_name) VALUES ($id, $auto, $agent)
-            ON CONFLICT(id) DO UPDATE SET agent_name = coalesce(excluded.agent_name, agent_name);
+            ON CONFLICT(id) DO UPDATE SET agent_name = coalesce(excluded.agent_name, agent_name), empty_since = NULL;
             """;
         command.Parameters.AddWithValue("$id", session);
         command.Parameters.AddWithValue("$auto", SessionNames.Automatic(workingDirectory, time, _time.LocalTimeZone));
