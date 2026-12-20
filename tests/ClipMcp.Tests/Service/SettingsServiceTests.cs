@@ -51,6 +51,17 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.False(settings.RestartRequired);
         Assert.Empty(settings.SetByEnvironment);
         Assert.Equal(AppConfig.DefaultEmptySessionDays, settings.EmptySessionDays);
+        Assert.True(settings.Notifications);
+    }
+
+    [Fact]
+    public void Notifications_can_be_switched_off()
+    {
+        var result = _settings.Update(new SettingsRequest(500, 128 * 1024, null, null, Autostart: false, Notifications: false));
+
+        Assert.False(result.Notifications);
+        Assert.False(_settings.Notifications);
+        Assert.False(AppConfig.ReadFile(ConfigPath).Notifications);
     }
 
     [Fact]

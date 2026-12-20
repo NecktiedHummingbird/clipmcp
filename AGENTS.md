@@ -146,6 +146,19 @@ dotnet publish src/ClipMcp -c Release -r linux-x64 -o publish   # Native AOT
   not escape into Win32 (same for the macOS action method).
 - Windows and macOS trays are compile-tested on Linux only; verify on the real OS when changing them.
 
+## Notification notes
+
+- `ClipService.Copied` (agent copies only, not restores) → `CopyNotifications` (pure, tested): only
+  titles, never content; copies within 10 s update one notification ("3 entries copied").
+  A click opens the history with the newest entry selected (`UiLinks.Entry`, `#entry=<id>`, read
+  by the page like `#settings`). Texts in `NotificationTexts` (en/de, same language as the tray).
+- Linux: `FreedesktopNotifier`, org.freedesktop.Notifications on its own D-Bus connection
+  (works without a tray), `replaces_id` for grouping, `ActionInvoked` "default" = click, icon as
+  `image-data` hint, body markup escaped.
+- Windows: `WindowsTray` implements `IDesktopNotifier` (`NIF_INFO` balloon, shown as a toast;
+  `NIN_BALLOONUSERCLICK` = click), so no notifications without the tray icon.
+- macOS: not supported on purpose (needs a signed app bundle); the settings switch is hidden there.
+
 ## Platform notes
 
 | Platform | Backend | Formats |
@@ -188,6 +201,7 @@ the user gave survives deleting the entries while the agent keeps copying in tha
 | `maxEntryBytes` | `CLIPMCP_MAX_ENTRY_BYTES` | 10 MiB |
 | `language` | `CLIPMCP_LANGUAGE` | not set: browser language (UI) / system language (tray), English fallback |
 | `emptySessionDays` (forget sessions without entries) | `CLIPMCP_EMPTY_SESSION_DAYS` | 30; 0 = right away, -1 = never (the UI offers up to 365) |
+| `notifications` (desktop notification when an agent copies) | `CLIPMCP_NOTIFICATIONS` (1/0, true/false, on/off) | true; Linux and Windows only |
 | `uiPort` | `CLIPMCP_UI_PORT` | not set: 47821 preferred, any free port if taken (same port on `::1` and `127.0.0.1`). Set (also `--port`): used strictly, host refuses to start if taken. Clients get the current URL from the host (`InfoResponse.UiUrl`), never assume the port. |
 
 The settings page (`GET/PUT /api/settings`, `SettingsService`) saves `config.json` (comments in it are

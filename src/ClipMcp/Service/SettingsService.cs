@@ -6,7 +6,7 @@ namespace ClipMcp.Service;
 
 /// <summary>
 /// Reads and changes the settings for the settings page: validates, saves config.json, and applies
-/// what can change while running (history size, size limit, empty sessions, language, autostart). A new port
+/// what can change while running (history size, size limit, empty sessions, notifications, language, autostart). A new port
 /// needs a host restart. Settings fixed by an environment variable cannot be changed here.
 /// </summary>
 public sealed class SettingsService(
@@ -25,6 +25,9 @@ public sealed class SettingsService(
     /// <summary>The configured language ("en", "de") or null for automatic.</summary>
     public string? Language => Effective().Language;
 
+    /// <summary>Whether to show a desktop notification when an agent copies something.</summary>
+    public bool Notifications => Effective().Notifications;
+
     public SettingsResponse Get()
     {
         var effective = Effective();
@@ -38,7 +41,9 @@ public sealed class SettingsService(
             AppConfig.OverriddenByEnvironment(getEnvironmentVariable),
             options.ConfigPath,
             RestartRequired: effective.UiPort is { } port && port != options.Port,
-            effective.EmptySessionDays);
+            effective.EmptySessionDays,
+            effective.Notifications,
+            global::ClipMcp.Notifications.DesktopNotifierFactory.IsSupported);
     }
 
     /// <exception cref="ArgumentException">A value is out of range.</exception>
@@ -57,6 +62,7 @@ public sealed class SettingsService(
                 UiPort = locked.Contains("uiPort") ? file.UiPort : request.UiPort,
                 Language = locked.Contains("language") ? file.Language : AppConfig.NormalizeLanguage(request.Language),
                 EmptySessionDays = locked.Contains("emptySessionDays") ? file.EmptySessionDays : request.EmptySessionDays,
+                Notifications = locked.Contains("notifications") ? file.Notifications : request.Notifications,
             };
 
             if (updated != file)

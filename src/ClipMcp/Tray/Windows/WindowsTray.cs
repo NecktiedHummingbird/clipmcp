@@ -9,20 +9,23 @@ namespace ClipMcp.Tray.Windows;
 /// Left click opens the history, right click shows the menu (built fresh on every click).
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed unsafe partial class WindowsTray : ITrayIcon
+public sealed unsafe partial class WindowsTray : ITrayIcon, Notifications.IDesktopNotifier
 {
     private const uint WmTrayCallback = WmApp + 1; // our icon's mouse events
     private const uint WmShutdown = WmApp + 2;      // posted by Dispose to end the loop
     private const uint WmUpdateTooltip = WmApp + 3; // posted by SetTooltip
+    private const uint WmShowNotification = WmApp + 4; // posted by Show
     private const uint WmApp = 0x8000;
     private const uint WmNull = 0x0000;
     private const uint WmDestroy = 0x0002;
     private const uint WmContextMenu = 0x007B;
     private const uint WmLButtonUp = 0x0202;
     private const uint WmRButtonUp = 0x0205;
+    private const uint NinBalloonUserClick = 0x0405; // WM_USER + 5: the notification was clicked
 
     private const uint NimAdd = 0, NimModify = 1, NimDelete = 2;
-    private const uint NifMessage = 0x1, NifIcon = 0x2, NifTip = 0x4;
+    private const uint NifMessage = 0x1, NifIcon = 0x2, NifTip = 0x4, NifInfo = 0x10;
+    private const uint NiifUser = 0x4; // the notification shows our icon
 
     private const uint MfString = 0x0, MfGrayed = 0x1, MfChecked = 0x8, MfSeparator = 0x800;
     private const uint TpmRightButton = 0x2, TpmNoNotify = 0x80, TpmReturnCmd = 0x100;
@@ -40,6 +43,11 @@ public sealed unsafe partial class WindowsTray : ITrayIcon
     private volatile string _description = string.Empty;
     private Action _onActivate = () => { };
     private IReadOnlyList<TrayMenuItem> _items = [];
+    private Notifications.DesktopNotification? _notification; // waiting to be shown
+    private Notifications.DesktopNotification? _shownNotification;
+
+    /// <summary>Called with the notification the user clicked; without it a click opens like a left click.</summary>
+    public Action<Notifications.DesktopNotification>? NotificationClicked { get; set; }
 
     public Task<bool> ShowAsync(string tooltip, Action onActivate, CancellationToken cancellationToken)
     {
@@ -63,6 +71,19 @@ public sealed unsafe partial class WindowsTray : ITrayIcon
         if (_window != 0)
         {
             PostMessageW(_window, WmUpdateTooltip, 0, 0); // the icon belongs to the message loop thread
+        }
+    }
+
+    /// <summary>
+    /// Shows a notification from the tray icon; Windows 10 and 11 show it as a toast. A new one
+    /// replaces the previous, so <see cref="Notifications.DesktopNotification.ReplacesPrevious"/> needs nothing extra.
+    /// </summary>
+    public void Show(Notifications.DesktopNotification notification)
+    {
+        Volatile.Write(ref _notification, notification);
+        if (_window != 0)
+        {
+            PostMessageW(_window, WmShowNotification, 0, 0);
         }
     }
 
@@ -122,12 +143,32 @@ public sealed unsafe partial class WindowsTray : ITrayIcon
                     case WmContextMenu:
                         ShowMenu(window);
                         break;
+                    case NinBalloonUserClick:
+                        if (NotificationClicked is { } clicked && _shownNotification is { } shown)
+                        {
+                            RunAction(() => clicked(shown));
+                        }
+                        else
+                        {
+                            RunAction(_onActivate);
+                        }
+
+                        break;
                 }
 
                 return 0;
 
             case WmUpdateTooltip:
                 NotifyIcon(NimModify, NifTip);
+                return 0;
+
+            case WmShowNotification:
+                if (Interlocked.Exchange(ref _notification, null) is { } notification)
+                {
+                    _shownNotification = notification;
+                    NotifyIcon(NimModify, NifInfo, notification);
+                }
+
                 return 0;
 
             case WmShutdown:
@@ -189,7 +230,7 @@ public sealed unsafe partial class WindowsTray : ITrayIcon
 
     private bool AddIcon() => NotifyIcon(NimAdd, NifMessage | NifIcon | NifTip) || NotifyIcon(NimModify, NifMessage | NifIcon | NifTip);
 
-    private bool NotifyIcon(uint action, uint flags)
+    private bool NotifyIcon(uint action, uint flags, Notifications.DesktopNotification? notification = null)
     {
         var data = new NotifyIconData
         {
@@ -204,6 +245,14 @@ public sealed unsafe partial class WindowsTray : ITrayIcon
         var text = string.IsNullOrEmpty(_description) ? _tooltip : $"{_tooltip}\n{_description}";
         var tip = text.AsSpan(0, Math.Min(text.Length, 127));
         tip.CopyTo(new Span<char>(data.szTip, 128));
+        if (notification is not null)
+        {
+            // Fixed-size buffers including the terminating zero.
+            notification.Summary.AsSpan(0, Math.Min(notification.Summary.Length, 63)).CopyTo(new Span<char>(data.szInfoTitle, 64));
+            notification.Body.AsSpan(0, Math.Min(notification.Body.Length, 255)).CopyTo(new Span<char>(data.szInfo, 256));
+            data.dwInfoFlags = NiifUser;
+        }
+
         return Shell_NotifyIconW(action, &data) != 0;
     }
 

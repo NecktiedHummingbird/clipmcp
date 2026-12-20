@@ -48,6 +48,9 @@ public sealed record AppConfig
 
     public static bool IsValidEmptySessionDays(int days) => days is >= -1 and <= MaxEmptySessionDays;
 
+    /// <summary>Show a desktop notification when an agent copies something (Linux and Windows).</summary>
+    public bool Notifications { get; init; } = true;
+
     /// <summary>Environment variable for each setting, keyed by its JSON name.</summary>
     public static IReadOnlyDictionary<string, string> EnvironmentVariables { get; } = new Dictionary<string, string>
     {
@@ -56,6 +59,7 @@ public sealed record AppConfig
         ["uiPort"] = "CLIPMCP_UI_PORT",
         ["language"] = "CLIPMCP_LANGUAGE",
         ["emptySessionDays"] = "CLIPMCP_EMPTY_SESSION_DAYS",
+        ["notifications"] = "CLIPMCP_NOTIFICATIONS",
     };
 
     private static readonly Lazy<JsonTypeInfo<AppConfig>> IndentedTypeInfo = new(() =>
@@ -104,6 +108,7 @@ public sealed record AppConfig
         UiPort = ReadInt(getEnvironmentVariable, "CLIPMCP_UI_PORT") ?? config.UiPort,
         Language = ReadLanguage(getEnvironmentVariable) ?? config.Language,
         EmptySessionDays = ReadEmptySessionDays(getEnvironmentVariable) ?? config.EmptySessionDays,
+        Notifications = ReadBool(getEnvironmentVariable, "CLIPMCP_NOTIFICATIONS") ?? config.Notifications,
     };
 
     /// <summary>JSON names of the settings an environment variable currently overrides.</summary>
@@ -113,6 +118,7 @@ public sealed record AppConfig
             {
                 "language" => ReadLanguage(getEnvironmentVariable) is not null,
                 "emptySessionDays" => ReadEmptySessionDays(getEnvironmentVariable) is not null,
+                "notifications" => ReadBool(getEnvironmentVariable, pair.Value) is not null,
                 _ => ReadInt(getEnvironmentVariable, pair.Value) is not null,
             })
             .Select(pair => pair.Key)
@@ -136,6 +142,15 @@ public sealed record AppConfig
     /// <summary>Unlike the other numbers, 0 (right away) and -1 (never) are valid here.</summary>
     private static int? ReadEmptySessionDays(Func<string, string?> getEnvironmentVariable) =>
         int.TryParse(getEnvironmentVariable("CLIPMCP_EMPTY_SESSION_DAYS"), out var days) && IsValidEmptySessionDays(days) ? days : null;
+
+    /// <summary>1/0, true/false, on/off, yes/no (any case); null for anything else.</summary>
+    private static bool? ReadBool(Func<string, string?> getEnvironmentVariable, string name) =>
+        getEnvironmentVariable(name)?.Trim().ToLowerInvariant() switch
+        {
+            "1" or "true" or "on" or "yes" => true,
+            "0" or "false" or "off" or "no" => false,
+            _ => null,
+        };
 
     private static int? ReadInt(Func<string, string?> getEnvironmentVariable, string name) =>
         int.TryParse(getEnvironmentVariable(name), out var value) && value > 0 ? value : null;

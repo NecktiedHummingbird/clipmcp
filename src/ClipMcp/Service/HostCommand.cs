@@ -1,6 +1,7 @@
 using ClipMcp.Clipboard;
 using ClipMcp.Configuration;
 using ClipMcp.Core;
+using ClipMcp.Notifications;
 using ClipMcp.Tray;
 using ClipMcp.Ui;
 using Microsoft.AspNetCore.Builder;
@@ -116,8 +117,20 @@ public static class HostCommand
         settings.Changed += trayController.Refresh;
         var trayTask = trayController.RunAsync(app.Lifetime.ApplicationStopping);
 
+        var notifier = DesktopNotifierFactory.Create(
+            tray, onClick: clicked => BrowserLauncher.TryOpen(UiLinks.Entry(options.UiUrl, clicked.EntryId)));
+        var notifications = new CopyNotifications(
+            notifier,
+            isEnabled: () => settings.Notifications,
+            texts: () => NotificationTexts.For(SystemLanguage.Resolve(settings.Language)));
+        service.Copied += notifications.OnCopied;
+
         await app.WaitForShutdownAsync();
         await trayTask;
+        if (!ReferenceEquals(notifier, tray))
+        {
+            (notifier as IDisposable)?.Dispose(); // on Windows the notifier is the tray, disposed below
+        }
         (app.Services.GetRequiredService<IClipboard>() as IDisposable)?.Dispose();
         Console.WriteLine($"[{DateTimeOffset.Now:u}] clipmcp host stopped.");
         return 0;

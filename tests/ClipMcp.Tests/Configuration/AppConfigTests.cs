@@ -87,6 +87,18 @@ public sealed class AppConfigTests : IDisposable
     }
 
     [Theory]
+    [InlineData("0", false)]
+    [InlineData("off", false)]
+    [InlineData("TRUE", true)]
+    [InlineData("maybe", true)] // invalid: the default stays
+    public void Notifications_can_be_switched_by_the_environment(string value, bool expected)
+    {
+        var config = AppConfig.ApplyEnvironment(new AppConfig(), name => name == "CLIPMCP_NOTIFICATIONS" ? value : null);
+
+        Assert.Equal(expected, config.Notifications);
+    }
+
+    [Theory]
     [InlineData(-1, null)]
     [InlineData(0, 0)]
     [InlineData(7, 7)]
