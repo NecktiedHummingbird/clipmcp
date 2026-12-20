@@ -17,6 +17,9 @@ public sealed class ClipService(HistoryStore store, IClipboard clipboard, long m
     /// <summary>Size limit per entry; can be changed while running (settings).</summary>
     public long MaxEntryBytes { get; set; } = maxEntryBytes;
 
+    /// <summary>Raised after new content was put on the clipboard and recorded (not for restores).</summary>
+    public event Action<ClipEntry>? Copied;
+
     public async Task<ClipEntry> CopyAsync(CopyRequest request, CancellationToken cancellationToken = default)
     {
         var clip = await CreateClipAsync(request, cancellationToken);
@@ -28,7 +31,9 @@ public sealed class ClipService(HistoryStore store, IClipboard clipboard, long m
         }
 
         await clipboard.SetAsync(new ClipboardPayload(clip.Text, clip.Html, clip.Png), cancellationToken);
-        return store.Add(clip);
+        var entry = store.Add(clip);
+        Copied?.Invoke(entry);
+        return entry;
     }
 
     /// <summary>Puts a history entry on the clipboard again. Returns null if the id does not exist.</summary>

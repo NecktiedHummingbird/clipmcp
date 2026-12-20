@@ -37,6 +37,18 @@ public sealed class ClipServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Copied_is_raised_for_new_content_but_not_for_restores()
+    {
+        var copied = new List<long>();
+        _service.Copied += entry => copied.Add(entry.Id);
+
+        var entry = await _service.CopyAsync(new CopyRequest { Text = "x" }, _ct);
+        await _service.RestoreAsync(entry.Id, _ct);
+
+        Assert.Equal([entry.Id], copied);
+    }
+
+    [Fact]
     public async Task Copies_html_with_plain_text_fallback()
     {
         var entry = await _service.CopyAsync(new CopyRequest { Html = "<b>x</b>", Text = "x", Title = "My title" }, _ct);
