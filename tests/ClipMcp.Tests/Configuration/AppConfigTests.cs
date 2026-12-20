@@ -73,6 +73,27 @@ public sealed class AppConfigTests : IDisposable
     }
 
     [Theory]
+    [InlineData("0", 0)]       // right away
+    [InlineData("-1", -1)]     // never
+    [InlineData("365", 365)]
+    [InlineData("-2", 30)]     // invalid: the default stays
+    [InlineData("soon", 30)]
+    public void Empty_session_days_accept_zero_and_never_from_the_environment(string value, int expected)
+    {
+        var config = AppConfig.ApplyEnvironment(new AppConfig(), name => name == "CLIPMCP_EMPTY_SESSION_DAYS" ? value : null);
+
+        Assert.Equal(expected, config.EmptySessionDays);
+        Assert.Equal(expected != 30, AppConfig.OverriddenByEnvironment(name => name == "CLIPMCP_EMPTY_SESSION_DAYS" ? value : null).Contains("emptySessionDays"));
+    }
+
+    [Theory]
+    [InlineData(-1, null)]
+    [InlineData(0, 0)]
+    [InlineData(7, 7)]
+    public void Empty_session_days_become_the_store_retention(int days, int? expectedDays) =>
+        Assert.Equal(expectedDays is { } d ? TimeSpan.FromDays(d) : null, AppConfig.EmptySessionRetention(days));
+
+    [Theory]
     [InlineData("de", "de")]
     [InlineData("de-AT", "de")]
     [InlineData("de_DE.UTF-8", "de")]

@@ -74,6 +74,7 @@ public static class HostCommand
             UseIPv6 = useIPv6,
             MaxEntries = config.MaxEntries,
             MaxEntryBytes = config.MaxEntryBytes,
+            EmptySessionDays = config.EmptySessionDays,
         };
 
         HostApp.PrepareSocket(options.SocketPath);

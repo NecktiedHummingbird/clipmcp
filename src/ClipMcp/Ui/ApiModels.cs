@@ -42,6 +42,10 @@ public sealed record SettingsResponse(
     bool Autostart,
     IReadOnlyList<string> SetByEnvironment,
     string ConfigPath,
-    bool RestartRequired);
+    bool RestartRequired,
+    int EmptySessionDays);
 
-public sealed record SettingsRequest(int MaxEntries, long MaxEntryBytes, int? UiPort, string? Language, bool Autostart);
+/// <param name="EmptySessionDays">Days until a session without entries is forgotten; 0 = right away, -1 = never.</param>
+public sealed record SettingsRequest(
+    int MaxEntries, long MaxEntryBytes, int? UiPort, string? Language, bool Autostart,
+    int EmptySessionDays = Configuration.AppConfig.DefaultEmptySessionDays);

@@ -50,6 +50,21 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(47821, settings.CurrentPort);
         Assert.False(settings.RestartRequired);
         Assert.Empty(settings.SetByEnvironment);
+        Assert.Equal(AppConfig.DefaultEmptySessionDays, settings.EmptySessionDays);
+    }
+
+    [Fact]
+    public void Empty_session_retention_is_saved_and_applied_right_away()
+    {
+        var entry = _service.Store.Add(new NewClip { Title = "t", Kind = ClipKind.Text, Text = "t", Session = "s1" });
+        _service.Store.Delete(entry.Id); // empty, but kept: the default is 30 days
+
+        var result = _settings.Update(new SettingsRequest(500, 128 * 1024, null, null, Autostart: false, EmptySessionDays: 0));
+
+        Assert.Equal(0, result.EmptySessionDays);
+        Assert.Equal(0, AppConfig.ReadFile(ConfigPath).EmptySessionDays);
+        Assert.Equal(TimeSpan.Zero, _service.Store.EmptySessionRetention);
+        Assert.False(_service.Store.RenameSession("s1", "gone")); // swept with the new setting
     }
 
     [Fact]
@@ -92,10 +107,12 @@ public sealed class SettingsServiceTests : IDisposable
     [InlineData(10, 1024, null, null)]
     [InlineData(10, 128 * 1024, 80, null)]
     [InlineData(10, 128 * 1024, null, "fr")]
-    public void Invalid_values_are_rejected_without_saving(int maxEntries, long maxEntryBytes, int? port, string? language)
+    [InlineData(10, 128 * 1024, null, null, -2)]
+    [InlineData(10, 128 * 1024, null, null, 3651)]
+    public void Invalid_values_are_rejected_without_saving(int maxEntries, long maxEntryBytes, int? port, string? language, int emptySessionDays = 30)
     {
         Assert.Throws<ArgumentException>(() =>
-            _settings.Update(new SettingsRequest(maxEntries, maxEntryBytes, port, language, Autostart: false)));
+            _settings.Update(new SettingsRequest(maxEntries, maxEntryBytes, port, language, Autostart: false, emptySessionDays)));
 
         Assert.False(File.Exists(ConfigPath));
     }

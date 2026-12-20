@@ -1,4 +1,5 @@
 using ClipMcp.Clipboard;
+using ClipMcp.Configuration;
 using ClipMcp.Core;
 using ClipMcp.Storage;
 using ClipMcp.Ui;
@@ -27,7 +28,10 @@ public static class HostApp
 
     public static WebApplication Build(HostOptions options, IClipboard clipboard, IAutostartSwitch? autostart = null)
     {
-        var store = new HistoryStore(options.DatabasePath, options.MaxEntries);
+        var store = new HistoryStore(options.DatabasePath, options.MaxEntries)
+        {
+            EmptySessionRetention = AppConfig.EmptySessionRetention(options.EmptySessionDays),
+        };
         store.Compact();
         var service = new ClipService(store, clipboard, options.MaxEntryBytes);
         var settings = new SettingsService(options, service, autostart ?? new SystemAutostartSwitch(), Environment.GetEnvironmentVariable);
@@ -53,7 +57,8 @@ public static class HostApp
             .AddSingleton(service)
             .AddSingleton(settings)
             .AddSingleton<ChangeNotifier>()
-            .AddHostedService(services => services.GetRequiredService<ChangeNotifier>());
+            .AddHostedService(services => services.GetRequiredService<ChangeNotifier>())
+            .AddHostedService<EmptySessionSweeper>();
 
         var app = builder.Build();
         app.Use(async (context, next) =>

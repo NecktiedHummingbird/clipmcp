@@ -219,13 +219,15 @@ Use **Settings** in the history UI, or edit `config.json` in the data directory:
   "maxEntries": 500,          // unpinned entries kept; older ones are removed
   "maxEntryBytes": 10485760,  // size limit per entry (10 MiB)
   "uiPort": 47821,            // fixed UI port; omit it to let the host pick one (see below)
-  "language": "de"            // "en" or "de"; omit it to follow the browser / system
+  "language": "de",           // "en" or "de"; omit it to follow the browser / system
+  "emptySessionDays": 30      // forget a session (and its name) this many days after its last
+                              // entry was deleted; 0 = right away, -1 = never
 }
 ```
 
 Changes from the settings page apply immediately, except a new port (restart the host).
 Environment variables override the file and cannot be changed in the UI: `CLIPMCP_MAX_ENTRIES`,
-`CLIPMCP_MAX_ENTRY_BYTES`, `CLIPMCP_UI_PORT`, `CLIPMCP_LANGUAGE`, and `CLIPMCP_DATA_DIR` for
+`CLIPMCP_MAX_ENTRY_BYTES`, `CLIPMCP_UI_PORT`, `CLIPMCP_LANGUAGE`, `CLIPMCP_EMPTY_SESSION_DAYS`, and `CLIPMCP_DATA_DIR` for
 the data directory itself.
 
 | OS | Data directory |

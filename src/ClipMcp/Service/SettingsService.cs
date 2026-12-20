@@ -6,7 +6,7 @@ namespace ClipMcp.Service;
 
 /// <summary>
 /// Reads and changes the settings for the settings page: validates, saves config.json, and applies
-/// what can change while running (history size, size limit, language, autostart). A new port
+/// what can change while running (history size, size limit, empty sessions, language, autostart). A new port
 /// needs a host restart. Settings fixed by an environment variable cannot be changed here.
 /// </summary>
 public sealed class SettingsService(
@@ -37,7 +37,8 @@ public sealed class SettingsService(
             autostart.IsEnabled,
             AppConfig.OverriddenByEnvironment(getEnvironmentVariable),
             options.ConfigPath,
-            RestartRequired: effective.UiPort is { } port && port != options.Port);
+            RestartRequired: effective.UiPort is { } port && port != options.Port,
+            effective.EmptySessionDays);
     }
 
     /// <exception cref="ArgumentException">A value is out of range.</exception>
@@ -55,6 +56,7 @@ public sealed class SettingsService(
                 MaxEntryBytes = locked.Contains("maxEntryBytes") ? file.MaxEntryBytes : request.MaxEntryBytes,
                 UiPort = locked.Contains("uiPort") ? file.UiPort : request.UiPort,
                 Language = locked.Contains("language") ? file.Language : AppConfig.NormalizeLanguage(request.Language),
+                EmptySessionDays = locked.Contains("emptySessionDays") ? file.EmptySessionDays : request.EmptySessionDays,
             };
 
             if (updated != file)
@@ -64,7 +66,8 @@ public sealed class SettingsService(
 
             var effective = AppConfig.ApplyEnvironment(updated, getEnvironmentVariable);
             service.Store.MaxEntries = effective.MaxEntries;
-            service.Store.Prune();
+            service.Store.EmptySessionRetention = AppConfig.EmptySessionRetention(effective.EmptySessionDays);
+            service.Store.Prune(); // also sweeps empty sessions with the new retention
             service.MaxEntryBytes = effective.MaxEntryBytes;
             autostart.Set(request.Autostart);
         }
@@ -88,6 +91,11 @@ public sealed class SettingsService(
         if (request.UiPort is < MinPort or > 65535)
         {
             throw new ArgumentException($"The port must be between {MinPort} and 65535, or empty for automatic.");
+        }
+
+        if (!AppConfig.IsValidEmptySessionDays(request.EmptySessionDays))
+        {
+            throw new ArgumentException($"Empty sessions are kept between 0 and {AppConfig.MaxEmptySessionDays} days, or -1 for never.");
         }
 
         if (request.Language is not null && AppConfig.NormalizeLanguage(request.Language) is null)

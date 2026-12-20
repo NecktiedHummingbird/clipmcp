@@ -31,6 +31,23 @@ public sealed record AppConfig
     /// <summary>"en" or "de"; null follows the browser (UI) and the operating system (tray).</summary>
     public string? Language { get; init; }
 
+    /// <summary>Days a session without entries keeps its row (and a name the user gave it).</summary>
+    public const int DefaultEmptySessionDays = 30;
+
+    /// <summary>Longest retention for empty sessions that is accepted (10 years).</summary>
+    public const int MaxEmptySessionDays = 3650;
+
+    /// <summary>
+    /// Days after which a session without entries is forgotten: 0 = right away, -1 = never.
+    /// The settings page offers a choice up to one year (365).
+    /// </summary>
+    public int EmptySessionDays { get; init; } = DefaultEmptySessionDays;
+
+    /// <summary><see cref="EmptySessionDays"/> as the history store takes it (null = never).</summary>
+    public static TimeSpan? EmptySessionRetention(int days) => days < 0 ? null : TimeSpan.FromDays(days);
+
+    public static bool IsValidEmptySessionDays(int days) => days is >= -1 and <= MaxEmptySessionDays;
+
     /// <summary>Environment variable for each setting, keyed by its JSON name.</summary>
     public static IReadOnlyDictionary<string, string> EnvironmentVariables { get; } = new Dictionary<string, string>
     {
@@ -38,6 +55,7 @@ public sealed record AppConfig
         ["maxEntryBytes"] = "CLIPMCP_MAX_ENTRY_BYTES",
         ["uiPort"] = "CLIPMCP_UI_PORT",
         ["language"] = "CLIPMCP_LANGUAGE",
+        ["emptySessionDays"] = "CLIPMCP_EMPTY_SESSION_DAYS",
     };
 
     private static readonly Lazy<JsonTypeInfo<AppConfig>> IndentedTypeInfo = new(() =>
@@ -85,14 +103,18 @@ public sealed record AppConfig
         MaxEntryBytes = ReadInt(getEnvironmentVariable, "CLIPMCP_MAX_ENTRY_BYTES") ?? config.MaxEntryBytes,
         UiPort = ReadInt(getEnvironmentVariable, "CLIPMCP_UI_PORT") ?? config.UiPort,
         Language = ReadLanguage(getEnvironmentVariable) ?? config.Language,
+        EmptySessionDays = ReadEmptySessionDays(getEnvironmentVariable) ?? config.EmptySessionDays,
     };
 
     /// <summary>JSON names of the settings an environment variable currently overrides.</summary>
     public static IReadOnlyList<string> OverriddenByEnvironment(Func<string, string?> getEnvironmentVariable) =>
         EnvironmentVariables
-            .Where(pair => pair.Key == "language"
-                ? ReadLanguage(getEnvironmentVariable) is not null
-                : ReadInt(getEnvironmentVariable, pair.Value) is not null)
+            .Where(pair => pair.Key switch
+            {
+                "language" => ReadLanguage(getEnvironmentVariable) is not null,
+                "emptySessionDays" => ReadEmptySessionDays(getEnvironmentVariable) is not null,
+                _ => ReadInt(getEnvironmentVariable, pair.Value) is not null,
+            })
             .Select(pair => pair.Key)
             .ToList();
 
@@ -110,6 +132,10 @@ public sealed record AppConfig
 
     private static string? ReadLanguage(Func<string, string?> getEnvironmentVariable) =>
         NormalizeLanguage(getEnvironmentVariable("CLIPMCP_LANGUAGE"));
+
+    /// <summary>Unlike the other numbers, 0 (right away) and -1 (never) are valid here.</summary>
+    private static int? ReadEmptySessionDays(Func<string, string?> getEnvironmentVariable) =>
+        int.TryParse(getEnvironmentVariable("CLIPMCP_EMPTY_SESSION_DAYS"), out var days) && IsValidEmptySessionDays(days) ? days : null;
 
     private static int? ReadInt(Func<string, string?> getEnvironmentVariable, string name) =>
         int.TryParse(getEnvironmentVariable(name), out var value) && value > 0 ? value : null;

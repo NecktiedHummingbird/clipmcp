@@ -9,6 +9,7 @@ public sealed record HostOptions
     public required bool UseIPv6 { get; init; }
     public int MaxEntries { get; init; } = 500;
     public long MaxEntryBytes { get; init; } = 10 * 1024 * 1024;
+    public int EmptySessionDays { get; init; } = Configuration.AppConfig.DefaultEmptySessionDays;
 
     /// <summary>The config file the settings page edits.</summary>
     public string ConfigPath { get; init; } = Configuration.AppPaths.ConfigPath;

@@ -173,7 +173,10 @@ Code for child processes) or a random id per satellite process. Both can be over
 Claude Code passes no session *name* to MCP servers, so names live in the `sessions` table (schema v2):
 shown is `coalesce(user_name, agent_name, auto_name)` — the user's (UI, `POST /api/sessions/rename`),
 the agent's (`sessionName`, kept until replaced), or the automatic one (`SessionNames.Automatic`:
-working folder + local time of the first copy).
+working folder + local time of the first copy). A session row outlives its entries for
+`emptySessionDays` (schema v3: `empty_since`, set by `HistoryStore.SweepEmptySessions` after every
+deletion and hourly by `EmptySessionSweeper`, cleared when the session gets a new entry), so a name
+the user gave survives deleting the entries while the agent keeps copying in that session.
 
 ## Configuration
 
@@ -184,10 +187,11 @@ working folder + local time of the first copy).
 | `maxEntries` (unpinned entries kept) | `CLIPMCP_MAX_ENTRIES` | 500 |
 | `maxEntryBytes` | `CLIPMCP_MAX_ENTRY_BYTES` | 10 MiB |
 | `language` | `CLIPMCP_LANGUAGE` | not set: browser language (UI) / system language (tray), English fallback |
+| `emptySessionDays` (forget sessions without entries) | `CLIPMCP_EMPTY_SESSION_DAYS` | 30; 0 = right away, -1 = never (the UI offers up to 365) |
 | `uiPort` | `CLIPMCP_UI_PORT` | not set: 47821 preferred, any free port if taken (same port on `::1` and `127.0.0.1`). Set (also `--port`): used strictly, host refuses to start if taken. Clients get the current URL from the host (`InfoResponse.UiUrl`), never assume the port. |
 
 The settings page (`GET/PUT /api/settings`, `SettingsService`) saves `config.json` (comments in it are
-lost) and applies values live: `HistoryStore.MaxEntries` + `Prune()`, `ClipService.MaxEntryBytes`,
+lost) and applies values live: `HistoryStore.MaxEntries` and `EmptySessionRetention` + `Prune()`, `ClipService.MaxEntryBytes`,
 autostart via `IAutostartSwitch`, `SettingsService.Changed` → tray menu refresh. A new port only
 reports `restartRequired`. Settings set by environment variables are read-only there.
 
