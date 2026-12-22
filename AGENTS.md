@@ -247,7 +247,9 @@ override with `CLIPMCP_DATA_DIR`. Files: `history.db`, `config.json`, `host.sock
 - Releases: pushing a tag `v{Major}.{Minor}.{Patch}[-suffix]` that points at a commit on `main`
   triggers the release workflow (AOT builds for linux-x64, linux-arm64, win-x64, osx-arm64 and a
   GitHub release with SHA256SUMS; a `-suffix` makes it a pre-release). CI runs on pushes to `main`
-  and on PRs.
+  and on PRs. Hosted macOS arm64 runners are often short: GitHub cancels a job after ~15 minutes in
+  the queue ("not acquired by Runner"). `retry.yml` (`.github/scripts/retry-runner-shortage.sh`)
+  re-runs such CI/Release runs up to 4 attempts in total; runs with real failures are left alone.
 - NuGet (`dnx NecktiedHummingbird.clipmcp`): .NET tool of package type `DotnetTool;McpServer`.
   `dotnet pack -r <rid>` builds the Native AOT package of one platform (on that OS, in the release
   matrix); `dotnet pack` without `-r` the main package that only names them (needs
